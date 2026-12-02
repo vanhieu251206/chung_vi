@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Badge, Block, Button, List, ListInput, ListItem, Navbar, Page } from 'konsta/react'
+import { Badge, Block, Button, List, ListInput, ListItem, Page } from 'konsta/react'
 import { Eye, EyeOff, HandCoins, Inbox, Plus, ReceiptText, Ticket, UsersRound } from 'lucide-react'
 import { useAuth } from '../auth'
 import { useMyGroups, type MyGroupSummary } from '../data'
@@ -68,15 +68,17 @@ export default function Home() {
   const hidden = <span className="tracking-widest">••••••</span>
 
   const balance = (
-    <div className="hero hero-pattern fade-up mx-4 mt-2 rounded-3xl p-5 text-white">
+    <div className="hero hero-pattern fade-up mx-4 mt-3 rounded-3xl p-5 text-white">
       <div className="flex items-center justify-between">
-        <div className="text-[15px] opacity-85">Xin chào {profile?.display_name || ''} 👋</div>
+        <div className="text-[14px] opacity-80">
+          <span className="hidden md:inline">Xin chào {profile?.display_name || ''} 👋 · </span>
+          {net > 0 ? 'Tổng được nhận' : net < 0 ? 'Tổng bạn đang nợ' : 'Số dư'}
+        </div>
         <button onClick={toggleHide} aria-label={hide ? 'Hiện số tiền' : 'Ẩn số tiền'}
           className="-mr-1 rounded-full p-1.5 opacity-80 hover:bg-white/15 hover:opacity-100">
           {hide ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
         </button>
       </div>
-      <div className="mt-0.5 text-[13px] opacity-75">{net > 0 ? 'Tổng được nhận' : net < 0 ? 'Tổng bạn đang nợ' : 'Số dư'}</div>
       <div className="text-[34px] leading-tight font-bold tracking-tight">
         {hide ? hidden : net === 0 ? 'Không nợ ai' : <Money value={Math.abs(net)} />}
       </div>
@@ -138,10 +140,17 @@ export default function Home() {
 
   return (
     <Page className="pb-24 md:pb-10">
-      <Navbar large transparent centerTitle title="Chung Ví" className="md:hidden"
-        right={<button onClick={() => nav('/profile')} aria-label="Tài khoản" className="mr-2 md:hidden">
-          <Avatar name={profile?.display_name || '?'} url={profile?.avatar_url} size={34} />
-        </button>} />
+      {/* Điện thoại: header 1 hàng kiểu app Việt (avatar + lời chào | logo) thay large title */}
+      <header className="flex items-center gap-3 px-4 pb-2 md:hidden" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 14px)' }}>
+        <button onClick={() => nav('/profile')} aria-label="Tài khoản" className="active:opacity-70">
+          <Avatar name={profile?.display_name || '?'} url={profile?.avatar_url} size={42} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] opacity-55">Xin chào 👋</div>
+          <div className="truncate text-[17px] leading-tight font-semibold">{profile?.display_name || ''}</div>
+        </div>
+        <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="Chung Ví" className="h-9 w-9 rounded-[10px]" />
+      </header>
       <Wrap className="xl:max-w-6xl">
         <PageTitle title="Tổng quan" />
         {/* Máy tính rộng: trái = số dư + nút tắt + nhóm, phải = hoạt động */}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Block, BlockFooter, Button, List, ListInput, ListItem, Page } from 'konsta/react'
-import { Camera, CreditCard, KeyRound, Landmark, LogOut, UserRound } from 'lucide-react'
+import { Block, BlockFooter, Button, List, ListInput, ListItem, Page, Segmented, SegmentedButton } from 'konsta/react'
+import { Camera, CreditCard, KeyRound, Landmark, LogOut, Moon, Sun, SunMoon, UserRound } from 'lucide-react'
+import { setScheme, useScheme, type Scheme } from '../theme'
 import { useAuth } from '../auth'
 import { supabase } from '../supabase'
 import { Avatar, Card, PageTitle, SectionTitle, useAction, useDialog, useMinWidth, Wrap } from '../components/ui'
@@ -9,6 +10,7 @@ import { MainTabbar } from '../components/Tabbar'
 import { MintTop, WhiteCard } from '../components/rows'
 
 const ic = 'h-5 w-5 opacity-50'
+const SCHEMES = [['system', 'Tự động', SunMoon], ['light', 'Sáng', Sun], ['dark', 'Tối', Moon]] as const satisfies readonly (readonly [Scheme, string, unknown])[]
 
 /** Thu nhỏ ảnh về 256px JPEG trước khi upload */
 async function resize(file: File, size = 256): Promise<Blob> {
@@ -31,6 +33,7 @@ export default function ProfilePage() {
   const { busy, run } = useAction()
   const dialog = useDialog()
   const wide = useMinWidth(768)
+  const scheme = useScheme()
   const uid = session!.user.id
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export default function ProfilePage() {
   const upload = (f: File) => run(async () => {
     const blob = await resize(f)
     const path = `${uid}/avatar-${Date.now()}.jpg`
-    const { error } = await supabase.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', upsert: true })
+    const { error } = await supabase.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg' })
     if (error) throw error
     const url = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl
     const { error: e2 } = await supabase.from('profiles').update({ avatar_url: url }).eq('id', uid)
@@ -135,6 +138,20 @@ export default function ProfilePage() {
             </List>
             <Block className="!-mt-2 md:!mt-0 md:!mb-5 md:flex md:justify-end">
               <Button large={!wide} rounded inline={wide} className="md:px-8" disabled={busy} onClick={save}>Lưu hồ sơ</Button>
+            </Block>
+          </Card>
+
+          <Card>
+            <SectionTitle>Giao diện</SectionTitle>
+            <Block className="!mt-8 md:!mt-10 md:!mb-5">
+              <Segmented strong>
+                {SCHEMES.map(([k, label, Icon]) => (
+                  <SegmentedButton key={k} active={scheme === k} onClick={() => setScheme(k)}>
+                    <span className="flex items-center justify-center gap-1.5"><Icon className="h-4 w-4" />{label}</span>
+                  </SegmentedButton>
+                ))}
+              </Segmented>
+              <p className="mt-2 text-[13px] opacity-50">"Tự động" đổi theo chế độ sáng / tối của máy.</p>
             </Block>
           </Card>
 

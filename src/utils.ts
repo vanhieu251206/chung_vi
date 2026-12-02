@@ -46,7 +46,7 @@ export const todayISO = () => {
 }
 
 /** Link mời: <app>/#/join/CODE */
-export const inviteLink = (code: string) => `${location.origin}${location.pathname}#/join/${code}`
+export const inviteLink = (code: string, ref?: string) => `${location.origin}${location.pathname}#/join/${code}${ref ? '?ref=' + ref : ''}`
 
 /** Ngân hàng hỗ trợ VietQR (mã BIN Napas) */
 export const BANKS: { bin: string; name: string }[] = [

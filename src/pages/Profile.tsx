@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Block, BlockFooter, Button, List, ListInput, ListItem, Page, Segmented, SegmentedButton } from 'konsta/react'
-import { Camera, CreditCard, KeyRound, Landmark, LogOut, Moon, Sun, SunMoon, UserRound } from 'lucide-react'
+import { Camera, ChartColumn, CreditCard, KeyRound, Landmark, LogOut, Moon, Sun, SunMoon, UserRound } from 'lucide-react'
 import { setScheme, useScheme, type Scheme } from '../theme'
 import { useAuth } from '../auth'
 import { supabase } from '../supabase'
@@ -8,6 +8,8 @@ import { Avatar, Card, PageTitle, SectionTitle, useAction, useDialog, useMinWidt
 import { BANKS } from '../utils'
 import { MainTabbar } from '../components/Tabbar'
 import { MintTop, WhiteCard } from '../components/rows'
+import { useIsAdmin } from '../analytics'
+import { useNavigate } from 'react-router-dom'
 import { AvatarCropper } from '../components/AvatarCropper'
 
 const ic = 'h-5 w-5 opacity-50'
@@ -26,6 +28,8 @@ export default function ProfilePage() {
   const dialog = useDialog()
   const wide = useMinWidth(768)
   const scheme = useScheme()
+  const admin = useIsAdmin(session?.user.id)
+  const nav = useNavigate()
   const uid = session!.user.id
 
   useEffect(() => {
@@ -159,6 +163,7 @@ export default function ProfilePage() {
       </div>
 
       <List strongIos insetIos className="md:hidden">
+        {admin && <ListItem link title="Quản trị" media={<ChartColumn className="h-5 w-5 text-primary" />} onClick={() => nav('/admin')} />}
         <ListItem link chevronIos={false} title={<span className="text-red-500">Đăng xuất</span>}
           media={<LogOut className="h-5 w-5 text-red-500" />} onClick={signOut} />
       </List>

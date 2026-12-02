@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Bell, House, Plus, Ticket, UserRound, Wallet } from 'lucide-react'
+import { Bell, ChartColumn, House, Plus, Ticket, UserRound, Wallet } from 'lucide-react'
+import { useIsAdmin } from '../analytics'
 import { useAuth } from '../auth'
 import { useMyGroups } from '../data'
 import { Avatar, Money } from './ui'
@@ -11,6 +12,7 @@ export default function SideNav() {
   const { list, toConfirm, reload } = useMyGroups()
   const { pathname } = useLocation()
   const nav = useNavigate()
+  const admin = useIsAdmin(session?.user.id)
   const activeGid = pathname.match(/^\/g\/([^/]+)/)?.[1]
 
   // đổi trang (vừa tạo / rời / tham gia nhóm…) → làm mới danh sách
@@ -28,6 +30,7 @@ export default function SideNav() {
         <Item icon={<Wallet className="h-5 w-5" />} label="Công nợ" active={pathname === '/debts'} onClick={() => nav('/debts')} />
         <Item icon={<Bell className="h-5 w-5" />} label="Hoạt động" active={pathname === '/activity'} onClick={() => nav('/activity')}
           after={toConfirm.length > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] leading-[18px] font-semibold text-white">{toConfirm.length}</span>} />
+        {admin && <Item icon={<ChartColumn className="h-5 w-5" />} label="Quản trị" active={pathname === '/admin'} onClick={() => nav('/admin')} />}
         <Item icon={<Ticket className="h-5 w-5" />} label="Nhập mã mời" onClick={() => nav('/', { state: { sheet: 'join' } })} />
       </nav>
 

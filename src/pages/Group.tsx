@@ -6,6 +6,8 @@ import {
   Share2, Sparkles, Trash2, UserPlus,
 } from 'lucide-react'
 import { useGroupData, useGroupView, type GroupData } from '../data'
+import { useAuth } from '../auth'
+import { trackEvent } from '../analytics'
 import { rpc } from '../supabase'
 import { Avatar, Back, Empty, Loading, Money, SectionTitle, Sheet, useAction, useDialog, useMinWidth, useToast, Wrap } from '../components/ui'
 import { Row, Signed, Sub } from '../components/rows'
@@ -21,8 +23,10 @@ const TABS = [['expenses', 'Khoản chi'], ['debts', 'Công nợ'], ['members', 
 /** Gửi link mời (share sheet của máy, không có thì copy) */
 function useShareInvite(group: Group) {
   const toast = useToast()
+  const { session } = useAuth()
   return async () => {
-    const link = inviteLink(group.invite_code)
+    trackEvent('invite_share', group.id)
+    const link = inviteLink(group.invite_code, session?.user.id)
     const text = `Tham gia nhóm "${group.name}" trên Chung Ví. Mã mời: ${group.invite_code}`
     if (navigator.share) {
       try { await navigator.share({ title: 'Chung Ví', text, url: link }) } catch { /* huỷ */ }
@@ -372,7 +376,7 @@ function MembersTab({ data, v, reload, share }: { data: GroupData; v: View; relo
   const [gdesc, setGdesc] = useState(data.group.description)
   const active = data.members.filter((m) => m.active)
 
-  const copyCode = async () => { await navigator.clipboard.writeText(data.group.invite_code); toast('Đã copy mã') }
+  const copyCode = async () => { await navigator.clipboard.writeText(data.group.invite_code); trackEvent('invite_copy', data.group.id); toast('Đã copy mã') }
 
   const addVirtual = () => run(async () => {
     await rpc('add_virtual_member', { p_group: data.group.id, p_name: vname })

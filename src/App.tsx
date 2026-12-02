@@ -15,6 +15,8 @@ import JoinPage from './pages/Join'
 import DebtsPage from './pages/Debts'
 import ActivityPage from './pages/Activity'
 import SideNav from './components/SideNav'
+import AdminPage from './pages/Admin'
+import { trackOpen } from './analytics'
 
 const NEXT_KEY = 'chungvi.next'
 
@@ -35,6 +37,16 @@ function Gate() {
     }
   }, [loading, session, loc.pathname, nav])
 
+  // Số liệu: đánh dấu đã mở app hôm nay (1 lần/ngày, cả khi mở lại từ nền)
+  const uid = session?.user.id
+  useEffect(() => {
+    if (!uid) return
+    trackOpen(uid)
+    const onVis = () => document.visibilityState === 'visible' && trackOpen(uid)
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [uid])
+
   if (loading) return <Loading />
   if (!session) return <AuthPage />
   return (
@@ -48,6 +60,7 @@ function Gate() {
       <Route path="/profile" element={<ProfilePage />} />
       <Route path="/debts" element={<DebtsPage />} />
       <Route path="/activity" element={<ActivityPage />} />
+      <Route path="/admin" element={<AdminPage />} />
       <Route path="/g/:gid" element={<GroupPage />} />
       <Route path="/g/:gid/expense/new" element={<ExpenseForm />} />
       <Route path="/g/:gid/expense/:eid" element={<ExpenseForm />} />

@@ -12,6 +12,8 @@ import ExpenseForm from './pages/ExpenseForm'
 import PairPage from './pages/Pair'
 import ProfilePage from './pages/Profile'
 import JoinPage from './pages/Join'
+import DebtsPage from './pages/Debts'
+import ActivityPage from './pages/Activity'
 import SideNav from './components/SideNav'
 
 const NEXT_KEY = 'chungvi.next'
@@ -44,6 +46,8 @@ function Gate() {
       <Route path="/" element={<Home />} />
       <Route path="/join/:code" element={<JoinPage />} />
       <Route path="/profile" element={<ProfilePage />} />
+      <Route path="/debts" element={<DebtsPage />} />
+      <Route path="/activity" element={<ActivityPage />} />
       <Route path="/g/:gid" element={<GroupPage />} />
       <Route path="/g/:gid/expense/new" element={<ExpenseForm />} />
       <Route path="/g/:gid/expense/:eid" element={<ExpenseForm />} />

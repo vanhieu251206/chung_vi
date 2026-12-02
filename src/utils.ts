@@ -77,3 +77,6 @@ export function vietQrUrl(bin: string, acc: string, holder: string | null, amoun
   if (holder) q.set('accountName', holder)
   return `https://img.vietqr.io/image/${bin}-${encodeURIComponent(acc)}-compact2.png?${q}`
 }
+
+/** Ẩn số tiền (nút con mắt ở Trang chủ) */
+export const HIDE_KEY = 'chungvi.hideMoney'

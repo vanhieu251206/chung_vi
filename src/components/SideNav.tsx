@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { House, Plus, Ticket, UserRound } from 'lucide-react'
+import { Bell, House, Plus, Ticket, UserRound, Wallet } from 'lucide-react'
 import { useAuth } from '../auth'
 import { useMyGroups } from '../data'
 import { Avatar, Money } from './ui'
@@ -8,7 +8,7 @@ import { Avatar, Money } from './ui'
 /** Sidebar cho tablet / máy tính (≥ 768px) — thay cho thanh tab dưới đáy */
 export default function SideNav() {
   const { profile, session } = useAuth()
-  const { list, reload } = useMyGroups()
+  const { list, toConfirm, reload } = useMyGroups()
   const { pathname } = useLocation()
   const nav = useNavigate()
   const activeGid = pathname.match(/^\/g\/([^/]+)/)?.[1]
@@ -25,6 +25,9 @@ export default function SideNav() {
 
       <nav className="space-y-0.5 px-3">
         <Item icon={<House className="h-5 w-5" />} label="Tổng quan" active={pathname === '/'} onClick={() => nav('/')} />
+        <Item icon={<Wallet className="h-5 w-5" />} label="Công nợ" active={pathname === '/debts'} onClick={() => nav('/debts')} />
+        <Item icon={<Bell className="h-5 w-5" />} label="Hoạt động" active={pathname === '/activity'} onClick={() => nav('/activity')}
+          after={toConfirm.length > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] leading-[18px] font-semibold text-white">{toConfirm.length}</span>} />
         <Item icon={<Ticket className="h-5 w-5" />} label="Nhập mã mời" onClick={() => nav('/', { state: { sheet: 'join' } })} />
       </nav>
 

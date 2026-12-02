@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import NumberFlow from '@number-flow/react'
-import { BlockTitle, Dialog, DialogButton, NavbarBackLink, Preloader, Sheet as KSheet, Tabbar, TabbarLink } from 'konsta/react'
-import { CircleAlert, CircleCheck, UserRound, UsersRound, X } from 'lucide-react'
+import { BlockTitle, Dialog, DialogButton, NavbarBackLink, Preloader, Sheet as KSheet } from 'konsta/react'
+import { CircleAlert, CircleCheck, X } from 'lucide-react'
 import { errMsg } from '../supabase'
 
 /* ---------------- Responsive ---------------- */
@@ -26,6 +26,13 @@ export const PageTitle = ({ title, right }: { title: ReactNode; right?: ReactNod
     <h1 className="text-[28px] leading-tight font-bold tracking-tight">{title}</h1>
     {right}
   </div>
+)
+
+/** Tiêu đề trang trên điện thoại: 1 hàng sát trên, không chừa khoảng trống như large navbar */
+export const MobileTitle = ({ title, right }: { title: ReactNode; right?: ReactNode }) => (
+  <header className="flex items-center justify-between gap-3 px-5 pb-3 md:hidden" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 16px)' }}>
+    <h1 className="text-[26px] leading-tight font-bold tracking-tight">{title}</h1>{right}
+  </header>
 )
 
 /** Thẻ trắng nhóm nội dung — chỉ hiện khung trên máy tính, điện thoại giữ nguyên */
@@ -132,17 +139,6 @@ export function Sheet({ opened, onClose, title, children }: { opened: boolean; o
         {last.current}
       </div>
     </KSheet>
-  )
-}
-
-/* ---------------- Tabbar dưới đáy ---------------- */
-export function MainTabbar({ active }: { active: 'groups' | 'me' }) {
-  const nav = useNavigate()
-  return (
-    <Tabbar labels icons className="fixed bottom-0 left-0 z-30 md:hidden">
-      <TabbarLink active={active === 'groups'} onClick={() => nav('/')} icon={<UsersRound className="h-6 w-6" />} label="Nhóm" />
-      <TabbarLink active={active === 'me'} onClick={() => nav('/profile')} icon={<UserRound className="h-6 w-6" />} label="Tài khoản" />
-    </Tabbar>
   )
 }
 

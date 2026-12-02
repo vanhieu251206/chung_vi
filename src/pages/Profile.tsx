@@ -3,8 +3,9 @@ import { Block, BlockFooter, Button, List, ListInput, ListItem, Navbar, Page } f
 import { Camera, CreditCard, KeyRound, Landmark, LogOut, UserRound } from 'lucide-react'
 import { useAuth } from '../auth'
 import { supabase } from '../supabase'
-import { Avatar, Card, MainTabbar, PageTitle, SectionTitle, useAction, useDialog, useMinWidth, Wrap } from '../components/ui'
+import { Avatar, Card, PageTitle, SectionTitle, useAction, useDialog, useMinWidth, Wrap } from '../components/ui'
 import { BANKS } from '../utils'
+import { MainTabbar } from '../components/Tabbar'
 
 const ic = 'h-5 w-5 opacity-50'
 

@@ -8,19 +8,10 @@ import { Avatar, Card, PageTitle, SectionTitle, useAction, useDialog, useMinWidt
 import { BANKS } from '../utils'
 import { MainTabbar } from '../components/Tabbar'
 import { MintTop, WhiteCard } from '../components/rows'
+import { AvatarCropper } from '../components/AvatarCropper'
 
 const ic = 'h-5 w-5 opacity-50'
 const SCHEMES = [['system', 'Tự động', SunMoon], ['light', 'Sáng', Sun], ['dark', 'Tối', Moon]] as const satisfies readonly (readonly [Scheme, string, unknown])[]
-
-/** Thu nhỏ ảnh về 256px JPEG trước khi upload */
-async function resize(file: File, size = 256): Promise<Blob> {
-  const bmp = await createImageBitmap(file)
-  const s = Math.min(bmp.width, bmp.height)
-  const c = document.createElement('canvas')
-  c.width = c.height = size
-  c.getContext('2d')!.drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size)
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Không xử lý được ảnh'))), 'image/jpeg', 0.85))
-}
 
 export default function ProfilePage() {
   const { session, profile, refreshProfile } = useAuth()
@@ -29,6 +20,7 @@ export default function ProfilePage() {
   const [acc, setAcc] = useState('')
   const [holder, setHolder] = useState('')
   const [pw, setPw] = useState('')
+  const [cropFile, setCropFile] = useState<File | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const { busy, run } = useAction()
   const dialog = useDialog()
@@ -56,8 +48,8 @@ export default function ProfilePage() {
     await refreshProfile()
   }, 'Đã lưu hồ sơ')
 
-  const upload = (f: File) => run(async () => {
-    const blob = await resize(f)
+  const upload = (blob: Blob) => run(async () => {
+    setCropFile(null)
     const path = `${uid}/avatar-${Date.now()}.jpg`
     const { error } = await supabase.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg' })
     if (error) throw error
@@ -86,8 +78,6 @@ export default function ProfilePage() {
           <Camera className="h-4 w-4" />
         </span>
       </button>
-      <input ref={fileRef} type="file" accept="image/*" hidden
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = '' }} />
       <div className="mt-2 text-xl font-semibold">{profile?.display_name}</div>
       <div className="max-w-full truncate px-4 text-[14px] opacity-50">{session?.user.email}</div>
     </div>
@@ -174,6 +164,11 @@ export default function ProfilePage() {
       </List>
       <p className="text-center text-[12px] opacity-40 md:mt-8">Chung Ví · PWA</p>
       </Wrap>
+
+      {/* 1 ô chọn file dùng chung (khối avatar hiện ở 2 chỗ: điện thoại / máy tính) */}
+      <input ref={fileRef} type="file" accept="image/*" hidden
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropFile(f); e.target.value = '' }} />
+      {cropFile && <AvatarCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={upload} />}
 
       <MainTabbar active="me" />
     </Page>

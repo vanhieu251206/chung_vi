@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Block, BlockFooter, Button, List, ListInput, ListItem, Navbar, Page, Segmented, SegmentedButton } from 'konsta/react'
+import { Block, BlockFooter, Button, List, ListInput, ListItem, Navbar, Page } from 'konsta/react'
 import { Camera, CreditCard, KeyRound, Landmark, LogOut, UserRound } from 'lucide-react'
 import { useAuth } from '../auth'
 import { supabase } from '../supabase'
-import { Avatar, MainTabbar, SectionTitle, useAction, useDialog } from '../components/ui'
-import { getThemePref, setThemePref, type ThemePref } from '../theme'
+import { Avatar, MainTabbar, SectionTitle, useAction, useDialog, Wrap } from '../components/ui'
 import { BANKS } from '../utils'
 
 const ic = 'h-5 w-5 opacity-50'
@@ -26,7 +25,6 @@ export default function ProfilePage() {
   const [acc, setAcc] = useState('')
   const [holder, setHolder] = useState('')
   const [pw, setPw] = useState('')
-  const [theme, setTheme] = useState<ThemePref>(getThemePref)
   const fileRef = useRef<HTMLInputElement>(null)
   const { busy, run } = useAction()
   const dialog = useDialog()
@@ -70,14 +68,14 @@ export default function ProfilePage() {
     setPw('')
   }, 'Đã đổi mật khẩu')
 
-  const pickTheme = (t: ThemePref) => { setTheme(t); setThemePref(t) }
   const signOut = async () => {
     if (await dialog.confirm({ title: 'Đăng xuất?', ok: 'Đăng xuất', danger: true })) supabase.auth.signOut()
   }
 
   return (
-    <Page className="pb-28">
+    <Page className="pb-28 md:pb-10">
       <Navbar large transparent centerTitle title="Tài khoản" />
+      <Wrap className="max-w-2xl">
 
       <div className="flex flex-col items-center gap-1 pt-2 pb-4">
         <button onClick={() => fileRef.current?.click()} className="relative active:opacity-80" aria-label="Đổi ảnh">
@@ -99,7 +97,7 @@ export default function ProfilePage() {
       </List>
 
       <SectionTitle>Tài khoản nhận tiền</SectionTitle>
-      <BlockFooter className="!-mt-1 !mb-2">Để bạn bè quét mã VietQR khi trả nợ cho bạn.</BlockFooter>
+      <BlockFooter className="!mt-7 !mb-2">Để bạn bè quét mã VietQR khi trả nợ cho bạn.</BlockFooter>
       <List strongIos insetIos>
         <ListInput label="Ngân hàng" type="select" dropdown value={bin} media={<Landmark className={ic} />}
           onChange={(e) => setBin(e.target.value)}>
@@ -113,15 +111,6 @@ export default function ProfilePage() {
       </List>
       <Block className="!-mt-2"><Button large rounded disabled={busy} onClick={save}>Lưu hồ sơ</Button></Block>
 
-      <SectionTitle>Giao diện</SectionTitle>
-      <Block className="!my-2">
-        <Segmented strong>
-          {([['auto', 'Tự động'], ['ios', 'iOS'], ['material', 'Android']] as const).map(([k, l]) => (
-            <SegmentedButton key={k} active={theme === k} onClick={() => pickTheme(k)}>{l}</SegmentedButton>
-          ))}
-        </Segmented>
-      </Block>
-
       <SectionTitle>Bảo mật</SectionTitle>
       <List strongIos insetIos>
         <ListInput label="Mật khẩu mới" type="password" autoComplete="new-password" value={pw} placeholder="Tối thiểu 6 ký tự"
@@ -134,6 +123,7 @@ export default function ProfilePage() {
           media={<LogOut className="h-5 w-5 text-red-500" />} onClick={signOut} />
       </List>
       <p className="text-center text-[12px] opacity-40">Chung Ví · PWA</p>
+      </Wrap>
 
       <MainTabbar active="me" />
     </Page>

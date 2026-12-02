@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Block, BlockFooter, Button, List, ListItem, Navbar, Page, Radio } from 'konsta/react'
 import { errMsg, rpc } from '../supabase'
-import { Avatar, Back, Loading, SectionTitle, useAction } from '../components/ui'
+import { Avatar, Back, Loading, SectionTitle, useAction, Wrap } from '../components/ui'
 
 interface Preview {
   id: string
@@ -35,6 +35,7 @@ export default function JoinPage() {
   return (
     <Page>
       <Navbar title="Tham gia nhóm" left={<Back to="/" />} />
+      <Wrap className="max-w-2xl">
       {err && (
         <Block strong inset className="text-center">
           <p className="text-red-500">{err}</p>
@@ -70,6 +71,7 @@ export default function JoinPage() {
           <Block><Button large rounded disabled={busy} onClick={join}>Tham gia nhóm</Button></Block>
         </div>
       )}
+      </Wrap>
     </Page>
   )
 }

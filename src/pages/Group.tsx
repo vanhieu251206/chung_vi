@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { useGroupData, useGroupView, type GroupData } from '../data'
 import { rpc } from '../supabase'
-import { Avatar, Back, Empty, Loading, Money, SectionTitle, Sheet, useAction, useDialog, useToast } from '../components/ui'
+import { Avatar, Back, Empty, Loading, Money, SectionTitle, Sheet, useAction, useDialog, useMinWidth, useToast, Wrap } from '../components/ui'
 import { fmt, fmtDate, inviteLink, remain, timeAgo } from '../utils'
 import type { Expense, Member } from '../types'
 
@@ -22,6 +22,7 @@ export default function GroupPage() {
   const v = useGroupView(data)
   const [tab, setTab] = useState<Tab>(() => (sessionStorage.getItem('tab-' + gid) as Tab) || 'expenses')
   const nav = useNavigate()
+  const xl = useMinWidth(1280) // máy tính rộng: Công nợ luôn hiện ở cột phải
 
   const pick = (t: Tab) => { setTab(t); sessionStorage.setItem('tab-' + gid, t) }
 
@@ -36,16 +37,24 @@ export default function GroupPage() {
   )
   if (!data || !v) return <Page><Navbar title="" left={<Back to="/" />} /><Loading /></Page>
 
-  const showFab = v.me && (tab === 'expenses' || tab === 'debts')
+  const cur: Tab = xl && tab === 'debts' ? 'expenses' : tab
+  const showFab = v.me && (cur === 'expenses' || cur === 'debts')
+  const addExpense = () => nav(`/g/${gid}/expense/new`)
 
   return (
-    <Page className={showFab ? 'pb-28' : 'pb-8'}>
+    <Page className={showFab ? 'pb-28 md:pb-10' : 'pb-8'}>
       <Navbar title={data.group.name} subtitle={`${data.members.filter((m) => m.active).length} thành viên`}
-        left={<Back to="/" />}
+        left={<span className="md:hidden"><Back to="/" /></span>}
+        right={v.me && (
+          <span className="mr-2 hidden md:block">
+            <Button small rounded inline onClick={addExpense}><Plus className="mr-1 h-4 w-4" />Thêm khoản chi</Button>
+          </span>
+        )}
         subnavbar={
+          <div className="mx-auto w-full max-w-xl">
           <Segmented strong>
-            {TABS.map(([k, l]) => (
-              <SegmentedButton key={k} active={tab === k} onClick={() => pick(k)}>
+            {TABS.filter(([k]) => !(xl && k === 'debts')).map(([k, l]) => (
+              <SegmentedButton key={k} active={cur === k} onClick={() => pick(k)}>
                 <span className="relative">
                   {l}
                   {k === 'debts' && v.needMyConfirm.length > 0 &&
@@ -54,25 +63,39 @@ export default function GroupPage() {
               </SegmentedButton>
             ))}
           </Segmented>
+          </div>
         } />
 
+      <Wrap className="xl:max-w-6xl">
       <div className="hero mx-4 mt-4 grid grid-cols-3 gap-2 rounded-3xl p-4 text-white">
         <Stat label="Bạn nợ" value={v.iOwe} />
         <Stat label="Được nhận" value={v.owedToMe} />
         <Stat label="Tổng chi" value={v.totalSpent} />
       </div>
 
-      <div key={tab} className="fade-up">
-        {tab === 'expenses' && <ExpensesTab data={data} v={v} reload={reload} />}
-        {tab === 'debts' && <DebtsTab data={data} v={v} />}
-        {tab === 'members' && <MembersTab data={data} v={v} reload={reload} />}
-        {tab === 'activity' && <ActivityTab data={data} />}
+      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)] xl:items-start">
+        <div key={cur} className="fade-up min-w-0">
+          {cur === 'expenses' && <ExpensesTab data={data} v={v} reload={reload} />}
+          {cur === 'debts' && <DebtsTab data={data} v={v} />}
+          {cur === 'members' && <MembersTab data={data} v={v} reload={reload} />}
+          {cur === 'activity' && <ActivityTab data={data} />}
+        </div>
+        {xl && (
+          <div className="min-w-0">
+            <SectionTitle>
+              <span className="flex items-center gap-1.5">Công nợ
+                {v.needMyConfirm.length > 0 && <span className="h-2 w-2 rounded-full bg-red-500" />}</span>
+            </SectionTitle>
+            <DebtsTab data={data} v={v} />
+          </div>
+        )}
       </div>
+      </Wrap>
 
       {showFab && (
-        <Fab className="fixed right-4 z-20" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
+        <Fab className="fixed right-4 z-20 md:hidden" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
           icon={<Plus className="h-6 w-6" />} text="Thêm khoản chi" textPosition="after"
-          onClick={() => nav(`/g/${gid}/expense/new`)} />
+          onClick={addExpense} />
       )}
     </Page>
   )

@@ -1,9 +1,24 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import NumberFlow from '@number-flow/react'
 import { BlockTitle, Dialog, DialogButton, NavbarBackLink, Preloader, Sheet as KSheet, Tabbar, TabbarLink } from 'konsta/react'
-import { CircleAlert, CircleCheck, UserRound, UsersRound } from 'lucide-react'
+import { CircleAlert, CircleCheck, UserRound, UsersRound, X } from 'lucide-react'
 import { errMsg } from '../supabase'
+
+/* ---------------- Responsive ---------------- */
+/** Breakpoint giống Tailwind: md 768 (tablet), lg 1024, xl 1280 */
+export function useMinWidth(px: number) {
+  const q = `(min-width: ${px}px)`
+  return useSyncExternalStore(
+    (cb) => { const m = matchMedia(q); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) },
+    () => matchMedia(q).matches,
+  )
+}
+
+/** Giới hạn bề rộng nội dung trên màn hình lớn (dòng chữ / form không bị kéo giãn) */
+export const Wrap = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
+  <div className={'mx-auto w-full max-w-3xl ' + className}>{children}</div>
+)
 
 /* ---------------- Avatar ---------------- */
 const COLORS = ['#0f9d76', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#6366f1']
@@ -62,11 +77,37 @@ export function Back({ to }: { to?: string }) {
   return <NavbarBackLink text="Quay lại" onClick={() => (to ? nav(to) : nav(-1))} />
 }
 
-/* ---------------- Bottom sheet ---------------- */
+/* ---------------- Bottom sheet (điện thoại) / hộp thoại giữa (máy tính) ---------------- */
 export function Sheet({ opened, onClose, title, children }: { opened: boolean; onClose: () => void; title?: ReactNode; children: ReactNode }) {
-  // giữ nội dung lúc đang trượt xuống
+  const wide = useMinWidth(768)
+  // giữ nội dung lúc đang đóng (animation)
   const last = useRef<ReactNode>(children)
   if (opened) last.current = children
+
+  useEffect(() => {
+    if (!opened || !wide) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [opened, wide, onClose])
+
+  if (wide) return (
+    <>
+      <div onClick={onClose} className={'fixed inset-0 z-40 bg-black/40 transition-opacity duration-200 '
+        + (opened ? 'opacity-100' : 'pointer-events-none opacity-0')} />
+      <div role="dialog" aria-modal="true" className={'fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-[#f2f2f7] shadow-2xl transition duration-200 dark:bg-neutral-900 '
+        + (opened ? '-translate-y-1/2 scale-100 opacity-100' : 'pointer-events-none -translate-y-[46%] scale-95 opacity-0')}>
+        <div className="flex items-center gap-2 px-5 pt-4 pb-1">
+          <div className="flex-1 text-[17px] font-semibold">{title}</div>
+          <button onClick={onClose} aria-label="Đóng" className="rounded-full p-1.5 opacity-60 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="overflow-y-auto overscroll-contain pb-4">{last.current}</div>
+      </div>
+    </>
+  )
+
   return (
     <KSheet opened={opened} onBackdropClick={onClose} className="pb-safe">
       <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-black/15 dark:bg-white/20" />
@@ -82,7 +123,7 @@ export function Sheet({ opened, onClose, title, children }: { opened: boolean; o
 export function MainTabbar({ active }: { active: 'groups' | 'me' }) {
   const nav = useNavigate()
   return (
-    <Tabbar labels icons className="fixed bottom-0 left-0 z-30">
+    <Tabbar labels icons className="fixed bottom-0 left-0 z-30 md:hidden">
       <TabbarLink active={active === 'groups'} onClick={() => nav('/')} icon={<UsersRound className="h-6 w-6" />} label="Nhóm" />
       <TabbarLink active={active === 'me'} onClick={() => nav('/profile')} icon={<UserRound className="h-6 w-6" />} label="Tài khoản" />
     </Tabbar>

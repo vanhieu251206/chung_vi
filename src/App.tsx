@@ -12,6 +12,7 @@ import ExpenseForm from './pages/ExpenseForm'
 import PairPage from './pages/Pair'
 import ProfilePage from './pages/Profile'
 import JoinPage from './pages/Join'
+import SideNav from './components/SideNav'
 
 const NEXT_KEY = 'chungvi.next'
 
@@ -35,6 +36,10 @@ function Gate() {
   if (loading) return <Loading />
   if (!session) return <AuthPage />
   return (
+    <>
+      <SideNav />
+      {/* Page của Konsta là absolute → vùng nội dung chừa chỗ cho sidebar từ 768px */}
+      <div className="relative h-full md:ml-72">
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/join/:code" element={<JoinPage />} />
@@ -45,6 +50,8 @@ function Gate() {
       <Route path="/g/:gid/pair/:mid" element={<PairPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+      </div>
+    </>
   )
 }
 

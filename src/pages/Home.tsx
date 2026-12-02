@@ -1,11 +1,11 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Badge, Block, Button, List, ListInput, ListItem, Navbar, Page } from 'konsta/react'
 import { Plus, Ticket, UsersRound } from 'lucide-react'
 import { useAuth } from '../auth'
 import { useMyGroups } from '../data'
 import { rpc } from '../supabase'
-import { Avatar, Empty, Loading, MainTabbar, Money, SectionTitle, Sheet, useAction } from '../components/ui'
+import { Avatar, Empty, Loading, MainTabbar, Money, SectionTitle, Sheet, useAction, Wrap } from '../components/ui'
 
 export default function Home() {
   const { profile } = useAuth()
@@ -16,6 +16,13 @@ export default function Home() {
   const [code, setCode] = useState('')
   const { busy, run } = useAction()
   const nav = useNavigate()
+  const loc = useLocation()
+
+  // Sidebar (máy tính) yêu cầu mở "Tạo nhóm" / "Nhập mã mời"
+  const want = (loc.state as { sheet?: 'create' | 'join' } | null)?.sheet
+  useEffect(() => {
+    if (want) { setSheet(want); nav('.', { replace: true, state: null }) }
+  }, [want, nav])
 
   const totalOwe = list?.reduce((s, g) => s + g.iOwe, 0) ?? 0
   const totalOwed = list?.reduce((s, g) => s + g.owedToMe, 0) ?? 0
@@ -34,11 +41,12 @@ export default function Home() {
   }
 
   return (
-    <Page className="pb-24">
+    <Page className="pb-24 md:pb-10">
       <Navbar large transparent centerTitle title="Chung Ví"
-        right={<button onClick={() => nav('/profile')} aria-label="Tài khoản" className="mr-2">
+        right={<button onClick={() => nav('/profile')} aria-label="Tài khoản" className="mr-2 md:hidden">
           <Avatar name={profile?.display_name || '?'} url={profile?.avatar_url} size={34} />
         </button>} />
+      <Wrap>
 
       <div className="hero fade-up mx-4 mt-2 rounded-3xl p-5 text-white">
         <div className="text-[15px] opacity-85">Xin chào {profile?.display_name || ''} 👋</div>
@@ -95,6 +103,7 @@ export default function Home() {
           })}
         </List>
       )}
+      </Wrap>
 
       <Sheet opened={sheet === 'create'} onClose={() => setSheet(null)} title="Tạo nhóm mới">
         <form onSubmit={(e) => { e.preventDefault(); create() }}>

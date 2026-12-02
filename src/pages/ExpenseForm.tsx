@@ -4,7 +4,7 @@ import { Block, Button, Checkbox, List, ListInput, ListItem, Navbar, Page, Segme
 import { CalendarDays, CircleCheck, NotebookPen, Tag, Wallet } from 'lucide-react'
 import { useGroupData, useGroupView } from '../data'
 import { rpc } from '../supabase'
-import { Avatar, Back, Loading, SectionTitle, useAction } from '../components/ui'
+import { Avatar, Back, Loading, SectionTitle, useAction, Wrap } from '../components/ui'
 import { fmt, moneyInput, parseMoney, splitEqual, todayISO } from '../utils'
 
 const ic = 'h-5 w-5 opacity-50'
@@ -83,6 +83,7 @@ export default function ExpenseForm() {
     <Page className="pb-10">
       <Navbar title={pageTitle} left={<Back />}
         right={<Button clear small inline disabled={busy} onClick={save} className="!font-semibold">Lưu</Button>} />
+      <Wrap className="max-w-2xl">
 
       {/* Số tiền lớn */}
       <div className="px-4 pt-6 pb-2 text-center">
@@ -104,7 +105,7 @@ export default function ExpenseForm() {
       </List>
 
       <SectionTitle>Cách chia</SectionTitle>
-      <Block className="!my-2">
+      <Block className="!mt-8 !mb-2">
         <Segmented strong>
           <SegmentedButton active={split === 'equal'} onClick={() => setSplit('equal')}>Chia đều</SegmentedButton>
           <SegmentedButton active={split === 'manual'} onClick={toManual}>Nhập từng người</SegmentedButton>
@@ -152,6 +153,7 @@ export default function ExpenseForm() {
       <Block>
         <Button large rounded disabled={busy} onClick={save}>{busy ? 'Đang lưu…' : 'Lưu khoản chi'}</Button>
       </Block>
+      </Wrap>
     </Page>
   )
 }

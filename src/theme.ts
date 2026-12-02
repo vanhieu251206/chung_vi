@@ -1,29 +1,14 @@
 import { useEffect, useState } from 'react'
 
-export type ThemePref = 'auto' | 'ios' | 'material'
-const KEY = 'chungvi.theme'
-
 export const isAppleDevice = () =>
-  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
-export const getThemePref = (): ThemePref => (localStorage.getItem(KEY) as ThemePref) || 'auto'
+localStorage.removeItem('chungvi.theme') // bỏ lựa chọn tay cũ
 
-export function setThemePref(p: ThemePref) {
-  localStorage.setItem(KEY, p)
-  window.dispatchEvent(new Event('chungvi-theme'))
-}
-
-const resolve = (p: ThemePref): 'ios' | 'material' => (p === 'auto' ? (isAppleDevice() ? 'ios' : 'material') : p)
-
-/** iPhone → iOS, còn lại → Material (có thể chỉnh trong Tài khoản) */
-export function useKonstaTheme() {
-  const [theme, setTheme] = useState(() => resolve(getThemePref()))
-  useEffect(() => {
-    const on = () => setTheme(resolve(getThemePref()))
-    window.addEventListener('chungvi-theme', on)
-    return () => window.removeEventListener('chungvi-theme', on)
-  }, [])
+/** Tự theo thiết bị: iPhone / iPad / Mac → iOS, còn lại (Android, Windows…) → Material */
+export function useKonstaTheme(): 'ios' | 'material' {
+  const [theme] = useState<'ios' | 'material'>(() => (isAppleDevice() ? 'ios' : 'material'))
   return theme
 }
 

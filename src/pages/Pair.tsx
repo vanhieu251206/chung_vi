@@ -4,7 +4,7 @@ import { Block, Button, Checkbox, Chip, List, ListInput, ListItem, Navbar, Page,
 import { ArrowDownLeft, ArrowUpRight, Clock, Landmark } from 'lucide-react'
 import { useGroupData, useGroupView, type GroupData } from '../data'
 import { rpc } from '../supabase'
-import { Avatar, Back, Loading, Money, SectionTitle, Sheet, useAction } from '../components/ui'
+import { Avatar, Back, Loading, Money, SectionTitle, Sheet, useAction, Wrap } from '../components/ui'
 import { bankName, fmt, fmtDate, moneyInput, parseMoney, remain, timeAgo, vietQrUrl } from '../utils'
 import type { Debt, Member } from '../types'
 
@@ -58,6 +58,7 @@ export default function PairPage() {
   return (
     <Page className="pb-10">
       <Navbar title={other.display_name} left={<Back />} />
+      <Wrap className="max-w-2xl">
 
       <div className="fade-up flex flex-col items-center gap-1.5 px-6 pt-6 pb-2 text-center">
         <Avatar name={other.display_name} url={v.avatarOf(other)} size={76} virtual={!other.user_id} />
@@ -142,6 +143,7 @@ export default function PairPage() {
           debts={payDir === 'out' ? iOweList : theyOweList}
           onClose={() => setPayDir(null)} onDone={() => { setPayDir(null); reload() }} />
       )}
+      </Wrap>
     </Page>
   )
 }

@@ -137,6 +137,7 @@ export interface MyGroupSummary {
 export function useMyGroups() {
   const { session } = useAuth()
   const [list, setList] = useState<MyGroupSummary[] | null>(null)
+  const [recent, setRecent] = useState<Activity[]>([])
   const [error, setError] = useState<string | null>(null)
   const uid = session?.user.id
 
@@ -145,15 +146,18 @@ export function useMyGroups() {
     try {
       const mine = await q<Member[]>(supabase.from('members').select('*').eq('user_id', uid).eq('active', true))
       const gids = mine.map((m) => m.group_id)
-      if (!gids.length) { setList([]); return }
+      if (!gids.length) { setList([]); setRecent([]); return }
       const myIds = mine.map((m) => m.id)
-      const [groups, members, debts, pend] = await Promise.all([
+      const [groups, members, debts, pend, acts] = await Promise.all([
         q<Group[]>(supabase.from('groups').select('*').in('id', gids).order('created_at', { ascending: false })),
         q<Pick<Member, 'group_id'>[]>(supabase.from('members').select('group_id').in('group_id', gids).eq('active', true)),
         q<Debt[]>(supabase.from('debts').select('*').in('group_id', gids)
           .or(`from_member_id.in.(${myIds}),to_member_id.in.(${myIds})`)),
         q<Payment[]>(supabase.from('payments').select('*').in('to_member_id', myIds).eq('status', 'pending')),
+        q<Activity[]>(supabase.from('activities').select('*').in('group_id', gids)
+          .order('created_at', { ascending: false }).limit(10)),
       ])
+      setRecent(acts)
       setList(groups.map((g) => {
         const me = mine.find((m) => m.group_id === g.id)!
         let iOwe = 0, owedToMe = 0
@@ -182,5 +186,5 @@ export function useMyGroups() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [load])
 
-  return { list, error, reload: load }
+  return { list, recent, error, reload: load }
 }

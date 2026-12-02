@@ -60,7 +60,7 @@ export function Avatar({ name, url, size = 40, virtual }: { name: string; url?: 
 export function Money({ value, sign, className }: { value: number; sign?: boolean; className?: string }) {
   return (
     <NumberFlow
-      className={'tabular ' + (className || '')}
+      className={'money tabular ' + (className || '')}
       value={sign ? value : Math.abs(value)}
       locales="vi-VN"
       format={{ maximumFractionDigits: 0, signDisplay: sign ? 'exceptZero' : 'auto' }}

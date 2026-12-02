@@ -2,13 +2,14 @@ import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Block, BlockFooter, Button, Chip, Fab, List, ListInput, ListItem, Navbar, Page, Segmented, SegmentedButton } from 'konsta/react'
 import {
-  ArrowRightLeft, Ban, CircleCheck, CircleX, Clock, Copy, DoorOpen, Hand, Inbox, Pencil, Plus, ReceiptText,
-  Share2, Sparkles, Trash2, UserPlus, UserRound,
+  ArrowRightLeft, Clock, Copy, DoorOpen, Inbox, Pencil, Plus, ReceiptText,
+  Share2, Sparkles, Trash2, UserPlus,
 } from 'lucide-react'
 import { useGroupData, useGroupView, type GroupData } from '../data'
 import { rpc } from '../supabase'
 import { Avatar, Back, Empty, Loading, Money, SectionTitle, Sheet, useAction, useDialog, useMinWidth, useToast, Wrap } from '../components/ui'
 import { fmt, fmtDate, inviteLink, remain, timeAgo } from '../utils'
+import { ActivityIcon } from '../components/activity'
 import type { Expense, Member } from '../types'
 
 type Tab = 'expenses' | 'debts' | 'members' | 'activity'
@@ -55,7 +56,7 @@ export default function GroupPage() {
           <Segmented strong>
             {TABS.filter(([k]) => !(xl && k === 'debts')).map(([k, l]) => (
               <SegmentedButton key={k} active={cur === k} onClick={() => pick(k)}>
-                <span className="relative">
+                <span className="relative whitespace-nowrap text-[13px] min-[400px]:text-[14px] md:text-[15px]">
                   {l}
                   {k === 'debts' && v.needMyConfirm.length > 0 &&
                     <span className="absolute -top-0.5 -right-2 h-2 w-2 rounded-full bg-red-500" />}
@@ -434,28 +435,14 @@ function MembersTab({ data, v, reload }: { data: GroupData; v: View; reload: () 
 }
 
 /* ------------------------------ Hoạt động ------------------------------ */
-const ACT: Record<string, [typeof Plus, string]> = {
-  group_created: [Sparkles, 'text-violet-500 bg-violet-500/10'],
-  member_joined: [Hand, 'text-sky-500 bg-sky-500/10'],
-  member_left: [DoorOpen, 'text-neutral-500 bg-neutral-500/10'],
-  member_removed: [Ban, 'text-red-500 bg-red-500/10'],
-  virtual_member_created: [UserRound, 'text-sky-500 bg-sky-500/10'],
-  expense_created: [ReceiptText, 'text-primary bg-primary/10'],
-  expense_updated: [Pencil, 'text-amber-500 bg-amber-500/10'],
-  expense_deleted: [Trash2, 'text-red-500 bg-red-500/10'],
-  payment_created: [Clock, 'text-amber-500 bg-amber-500/10'],
-  payment_confirmed: [CircleCheck, 'text-primary bg-primary/10'],
-  payment_rejected: [CircleX, 'text-red-500 bg-red-500/10'],
-}
 function ActivityTab({ data }: { data: GroupData }) {
   if (!data.activities.length) return <Empty icon={<Inbox className="h-8 w-8" />} text="Chưa có hoạt động" />
   return (
     <List strongIos insetIos dividersIos className="!mt-4">
       {data.activities.map((a) => {
-        const [Icon, cls] = ACT[a.type] || [Sparkles, 'opacity-50 bg-black/5']
         return (
           <ListItem key={a.id}
-            media={<div className={'flex h-9 w-9 items-center justify-center rounded-full ' + cls}><Icon className="h-[18px] w-[18px]" /></div>}
+            media={<ActivityIcon type={a.type} />}
             title={<span className="text-[15px] whitespace-normal">{a.title}</span>}
             subtitle={timeAgo(a.created_at)}
             after={a.amount != null && <span className="tabular text-[14px] font-semibold text-black dark:text-white">{fmt(a.amount)}</span>}

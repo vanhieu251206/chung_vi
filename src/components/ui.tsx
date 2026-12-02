@@ -20,7 +20,7 @@ export function Avatar({ name, url, size = 40, virtual }: { name: string; url?: 
         + (virtual ? ' ring-2 ring-dashed ring-offset-2 ring-black/20 dark:ring-white/30 ring-offset-transparent opacity-90' : '')}
       style={{ width: size, height: size, fontSize: size * 0.38, background: url ? undefined : `linear-gradient(135deg, ${colorOf(name)}, ${colorOf(name + '!')})` }}
     >
-      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : initials}
+      {url ? <img src={url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : initials}
     </div>
   )
 }

@@ -22,11 +22,11 @@ function Gate() {
 
   // Chưa đăng nhập mà mở link mời → nhớ lại để quay về sau khi đăng nhập
   useEffect(() => {
-    if (!loading && !session && loc.pathname.startsWith('/join/')) sessionStorage.setItem(NEXT_KEY, loc.pathname)
+    if (!loading && !session && loc.pathname.startsWith('/join/')) localStorage.setItem(NEXT_KEY, loc.pathname)
     if (!loading && session) {
-      const next = sessionStorage.getItem(NEXT_KEY)
+      const next = localStorage.getItem(NEXT_KEY)
       if (next) {
-        sessionStorage.removeItem(NEXT_KEY)
+        localStorage.removeItem(NEXT_KEY)
         nav(next, { replace: true })
       }
     }

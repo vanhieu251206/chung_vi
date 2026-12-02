@@ -9,6 +9,7 @@ import { fmt, fmtDate, timeAgo } from '../utils'
 
 /* ---------------- Kiểu dữ liệu trả về từ RPC ---------------- */
 interface Overview {
+  include_test: boolean; test_users: number
   users_total: number; users_new_7d: number; users_new_30d: number
   dau: number; wau: number; mau: number; tracked_since: string | null
   groups_total: number; groups_real: number; groups_active_7d: number
@@ -26,9 +27,9 @@ interface Cohort { week_start: string; size: number; n1: number; d1: number; n7:
 interface UserRow {
   id: string; display_name: string; avatar_url: string | null; email: string; created_at: string
   last_seen_at: string | null; src: string | null; installed: boolean | null; referred_by: string | null
-  groups: number; days_active: number; is_admin: boolean
+  groups: number; days_active: number; is_admin: boolean; is_test: boolean
 }
-interface GroupRow { id: string; name: string; created_at: string; owner: string | null; members: number; virtual: number; expenses: number; amount: number; last_activity: string | null }
+interface GroupRow { id: string; name: string; created_at: string; owner: string | null; members: number; virtual: number; expenses: number; amount: number; last_activity: string | null; is_test: boolean }
 
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
 const num = (n: number) => new Intl.NumberFormat('vi-VN').format(n)
@@ -39,22 +40,24 @@ export default function AdminPage() {
   const [ret, setRet] = useState<Cohort[]>([])
   const [err, setErr] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [withTest, setWithTest] = useState(false)
   const nav = useNavigate()
 
   const load = useCallback(async () => {
     setLoading(true)
+    const t = { p_include_test: withTest }
     const [a, b, c] = await Promise.all([
-      supabase.rpc('admin_overview'), supabase.rpc('admin_daily', { p_days: 30 }), supabase.rpc('admin_retention', { p_weeks: 8 }),
+      supabase.rpc('admin_overview', t), supabase.rpc('admin_daily', { p_days: 30, ...t }), supabase.rpc('admin_retention', { p_weeks: 8, ...t }),
     ])
     setLoading(false)
     const e = a.error || b.error || c.error
     if (e) {
       setErr(/không có quyền/i.test(e.message) ? 'Tài khoản này không có quyền quản trị.'
-        : /function|schema cache/i.test(e.message) ? 'Chưa chạy patch 004_analytics_admin.sql trên Supabase.' : e.message)
+        : /function|schema cache/i.test(e.message) ? 'Chưa chạy đủ patch trên Supabase (004_analytics_admin.sql, 005_exclude_test.sql).' : e.message)
       return
     }
     setErr(null); setOv(a.data); setDays(b.data ?? []); setRet(c.data ?? [])
-  }, [])
+  }, [withTest])
   useEffect(() => { load() }, [load])
 
   const refresh = (
@@ -72,13 +75,14 @@ export default function AdminPage() {
         <PageTitle title="Quản trị" right={refresh} />
         {err && <Empty icon={<ShieldAlert className="h-8 w-8" />} text={err} />}
         {!err && !ov && <Loading />}
-        {ov && <Dashboard ov={ov} days={days} ret={ret} />}
+        {ov && <Dashboard ov={ov} days={days} ret={ret} withTest={withTest} setWithTest={setWithTest} reload={load} />}
       </Wrap>
     </Page>
   )
 }
 
-function Dashboard({ ov, days, ret }: { ov: Overview; days: Day[]; ret: Cohort[] }) {
+function Dashboard({ ov, days, ret, withTest, setWithTest, reload }:
+  { ov: Overview; days: Day[]; ret: Cohort[]; withTest: boolean; setWithTest: (v: boolean) => void; reload: () => void }) {
   const k = ov.mau ? ov.referred_30d / ov.mau : 0
   return (
     <div className="space-y-4 px-3 md:px-4">
@@ -87,6 +91,15 @@ function Dashboard({ ov, days, ret }: { ov: Overview; days: Day[]; ret: Cohort[]
           Số liệu mở app / retention / lời mời bắt đầu ghi từ {fmtDate(ov.tracked_since)}. Các số về nhóm, khoản chi, thanh toán tính từ toàn bộ dữ liệu.
         </p>
       )}
+      <div className="flex flex-wrap items-center gap-2 px-1 text-[13px]">
+        <span className="opacity-55">
+          {withTest ? `Đang tính cả ${ov.test_users} tài khoản test.` : `Đã loại ${ov.test_users} tài khoản test (email chungvi.test.* hoặc bạn tự đánh dấu) và nhóm chỉ có tài khoản test.`}
+        </span>
+        <button onClick={() => setWithTest(!withTest)}
+          className={'rounded-full px-3 py-1 font-medium ' + (withTest ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400' : 'bg-black/5 dark:bg-white/10')}>
+          {withTest ? 'Ẩn dữ liệu test' : 'Hiện cả dữ liệu test'}
+        </button>
+      </div>
 
       <Section title="Tăng trưởng & sử dụng">
         <Tile label="Người dùng" value={num(ov.users_total)} sub={`+${ov.users_new_7d} trong 7 ngày · +${ov.users_new_30d} trong 30 ngày`} />
@@ -134,7 +147,7 @@ function Dashboard({ ov, days, ret }: { ov: Overview; days: Day[]; ret: Cohort[]
       )}
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <Users />
+        <Users onChanged={reload} />
         <Groups />
       </div>
     </div>
@@ -308,13 +321,14 @@ function useList<T>(fn: string) {
   const [q, setQ] = useState('')
   const [page, setPage] = useState(0)
   const [data, setData] = useState<{ total: number; rows: T[] } | null>(null)
+  const [tick, setTick] = useState(0)
   useEffect(() => {
     const t = setTimeout(() => {
       supabase.rpc(fn, { p_q: q, p_limit: 20, p_offset: page * 20 }).then(({ data }) => setData(data))
     }, 250)
     return () => clearTimeout(t)
-  }, [fn, q, page])
-  return { q, setQ: (s: string) => { setQ(s); setPage(0) }, page, setPage, data }
+  }, [fn, q, page, tick])
+  return { q, setQ: (s: string) => { setQ(s); setPage(0) }, page, setPage, data, reload: () => setTick((n) => n + 1) }
 }
 
 function ListShell({ title, q, setQ, page, setPage, total, children }:
@@ -340,8 +354,16 @@ function ListShell({ title, q, setQ, page, setPage, total, children }:
   )
 }
 
-function Users() {
+function Users({ onChanged }: { onChanged: () => void }) {
   const l = useList<UserRow>('admin_users')
+  const [busy, setBusy] = useState<string | null>(null)
+  const toggle = async (u: UserRow) => {
+    setBusy(u.id)
+    const { error } = await supabase.rpc('admin_set_test', { p_user: u.id, p_test: !u.is_test })
+    setBusy(null)
+    if (error) return alert(error.message)
+    l.reload(); onChanged()
+  }
   return (
     <ListShell title="Người dùng" {...l} total={l.data?.total}>
       {!l.data ? <Loading /> : l.data.rows.map((u) => (
@@ -350,6 +372,7 @@ function Users() {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 truncate text-[15px] font-semibold">{u.display_name}
               {u.is_admin && <span className="rounded bg-primary/15 px-1.5 text-[10px] text-primary">ADMIN</span>}
+              {u.is_test && <span className="rounded bg-amber-500/15 px-1.5 text-[10px] text-amber-700 dark:text-amber-400">TEST</span>}
               {u.installed && <Smartphone className="h-3.5 w-3.5 shrink-0 opacity-50" aria-label="Đã cài app" />}
             </div>
             <div className="truncate text-[12px] opacity-55">{u.email}</div>
@@ -357,7 +380,13 @@ function Users() {
               Tạo {fmtDate(u.created_at)} · {u.groups} nhóm · {u.days_active} ngày dùng{u.src ? ` · nguồn ${u.src}` : ''}{u.referred_by ? ' · được mời' : ''}
             </div>
           </div>
-          <div className="shrink-0 text-right text-[12px] opacity-55">{u.last_seen_at ? timeAgo(u.last_seen_at) : 'chưa ghi'}</div>
+          <div className="flex shrink-0 flex-col items-end gap-1 text-[12px]">
+            <span className="opacity-55">{u.last_seen_at ? timeAgo(u.last_seen_at) : 'chưa ghi'}</span>
+            <button onClick={() => toggle(u)} disabled={busy === u.id}
+              className="rounded-full px-2 py-0.5 text-primary hover:bg-primary/10 disabled:opacity-40">
+              {u.is_test ? 'Bỏ test' : 'Đánh dấu test'}
+            </button>
+          </div>
         </div>
       ))}
     </ListShell>
@@ -372,7 +401,9 @@ function Groups() {
         <div key={g.id} className="flex items-center gap-3 px-3 py-2">
           <Avatar name={g.name} size={38} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[15px] font-semibold">{g.name}</div>
+            <div className="flex items-center gap-1.5 truncate text-[15px] font-semibold">{g.name}
+              {g.is_test && <span className="rounded bg-amber-500/15 px-1.5 text-[10px] text-amber-700 dark:text-amber-400">TEST</span>}
+            </div>
             <div className="truncate text-[12px] opacity-55">
               {g.members} thành viên{g.virtual ? ` (${g.virtual} ảo)` : ''} · {g.expenses} khoản · {fmt(g.amount)}
             </div>

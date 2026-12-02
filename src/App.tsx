@@ -1,0 +1,65 @@
+import { useEffect } from 'react'
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { AuthProvider, useAuth } from './auth'
+import { isConfigured } from './supabase'
+import { Spinner, ToastProvider } from './components/ui'
+import AuthPage from './pages/Auth'
+import Home from './pages/Home'
+import GroupPage from './pages/Group'
+import ExpenseForm from './pages/ExpenseForm'
+import PairPage from './pages/Pair'
+import ProfilePage from './pages/Profile'
+import JoinPage from './pages/Join'
+
+const NEXT_KEY = 'chungvi.next'
+
+function Gate() {
+  const { session, loading } = useAuth()
+  const loc = useLocation()
+  const nav = useNavigate()
+
+  // Chưa đăng nhập mà mở link mời → nhớ lại để quay về sau khi đăng nhập
+  useEffect(() => {
+    if (!loading && !session && loc.pathname.startsWith('/join/')) sessionStorage.setItem(NEXT_KEY, loc.pathname)
+    if (!loading && session) {
+      const next = sessionStorage.getItem(NEXT_KEY)
+      if (next) {
+        sessionStorage.removeItem(NEXT_KEY)
+        nav(next, { replace: true })
+      }
+    }
+  }, [loading, session, loc.pathname, nav])
+
+  if (loading) return <div className="center" style={{ minHeight: '100dvh' }}><Spinner /></div>
+  if (!session) return <AuthPage />
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/join/:code" element={<JoinPage />} />
+      <Route path="/profile" element={<ProfilePage />} />
+      <Route path="/g/:gid" element={<GroupPage />} />
+      <Route path="/g/:gid/expense/new" element={<ExpenseForm />} />
+      <Route path="/g/:gid/expense/:eid" element={<ExpenseForm />} />
+      <Route path="/g/:gid/pair/:mid" element={<PairPage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
+
+export default function App() {
+  if (!isConfigured) {
+    return (
+      <div className="page"><div className="card mt">
+        <h2>Chưa cấu hình Supabase</h2>
+        <p className="muted">Tạo file <code>.env</code> từ <code>.env.example</code> và điền VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY.</p>
+      </div></div>
+    )
+  }
+  return (
+    <ToastProvider>
+      <AuthProvider>
+        <HashRouter><Gate /></HashRouter>
+      </AuthProvider>
+    </ToastProvider>
+  )
+}

@@ -52,7 +52,8 @@ export default function SideNav() {
       </div>
 
       <button onClick={() => nav('/profile')}
-        className={'flex items-center gap-3 border-t border-black/10 px-4 py-3 text-left pb-safe dark:border-white/10 '
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 14px)' }}
+        className={'flex items-center gap-3 border-t border-black/10 px-4 pt-3.5 text-left dark:border-white/10 '
           + (pathname === '/profile' ? 'bg-primary/10' : 'hover:bg-black/5 dark:hover:bg-white/5')}>
         <Avatar name={profile?.display_name || '?'} url={profile?.avatar_url} size={36} />
         <div className="min-w-0 flex-1">

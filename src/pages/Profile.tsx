@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Block, BlockFooter, Button, List, ListInput, ListItem, Navbar, Page } from 'konsta/react'
+import { Block, BlockFooter, Button, List, ListInput, ListItem, Page } from 'konsta/react'
 import { Camera, CreditCard, KeyRound, Landmark, LogOut, UserRound } from 'lucide-react'
 import { useAuth } from '../auth'
 import { supabase } from '../supabase'
 import { Avatar, Card, PageTitle, SectionTitle, useAction, useDialog, useMinWidth, Wrap } from '../components/ui'
 import { BANKS } from '../utils'
 import { MainTabbar } from '../components/Tabbar'
+import { MintTop, WhiteCard } from '../components/rows'
 
 const ic = 'h-5 w-5 opacity-50'
 
@@ -90,14 +91,19 @@ export default function ProfilePage() {
   )
 
   return (
-    <Page className="pb-28 md:pb-10">
-      <Navbar large transparent centerTitle title="Tài khoản" className="md:hidden" />
+    <Page className="pb-28 max-md:!bg-white md:pb-10 max-md:dark:!bg-neutral-950">
       <Wrap className="max-w-5xl">
+      {/* Điện thoại: thẻ hồ sơ trên nền mint */}
+      <div className="md:hidden">
+        <MintTop title={<span className="text-[22px] font-bold">Tài khoản</span>}>
+          <WhiteCard>{avatarBlock}</WhiteCard>
+        </MintTop>
+      </div>
       <PageTitle title="Tài khoản" />
 
       <div className="md:grid md:grid-cols-[260px_minmax(0,1fr)] md:items-start md:gap-6 md:px-4">
         {/* Cột trái (máy tính): thẻ hồ sơ + đăng xuất */}
-        <Card className="md:sticky md:top-6 md:pb-4">
+        <Card className="hidden md:sticky md:top-6 md:block md:pb-4">
           {avatarBlock}
           <div className="hidden px-4 md:block">
             <Button rounded outline className="!text-red-500" onClick={signOut}>
@@ -106,25 +112,25 @@ export default function ProfilePage() {
           </div>
         </Card>
 
-        <div className="md:space-y-6">
+        <div className="relative -mt-6 rounded-t-[28px] bg-white pt-1 md:mt-0 md:space-y-6 md:rounded-none md:bg-transparent md:pt-0 dark:bg-neutral-950 md:dark:bg-transparent">
           <Card>
             <SectionTitle>Hồ sơ</SectionTitle>
             <List strongIos insetIos className="md:!mt-10 md:!mb-4">
-              <ListInput outline={wide} label="Tên hiển thị" type="text" value={name} media={<UserRound className={ic} />}
+              <ListInput outline label="Tên hiển thị" type="text" value={name} media={<UserRound className={ic} />}
                 onChange={(e) => setName(e.target.value)} />
             </List>
 
             <SectionTitle>Tài khoản nhận tiền</SectionTitle>
             <BlockFooter className="!mt-7 !mb-2">Để bạn bè quét mã VietQR khi trả nợ cho bạn.</BlockFooter>
             <List strongIos insetIos className="md:!mt-2 md:!mb-4">
-              <ListInput outline={wide} label="Ngân hàng" type="select" dropdown value={bin} media={<Landmark className={ic} />}
+              <ListInput outline label="Ngân hàng" type="select" dropdown value={bin} media={<Landmark className={ic} />}
                 onChange={(e) => setBin(e.target.value)}>
                 <option value="">— Chọn ngân hàng —</option>
                 {BANKS.map((b) => <option key={b.bin} value={b.bin}>{b.name}</option>)}
               </ListInput>
-              <ListInput outline={wide} label="Số tài khoản" type="text" inputMode="numeric" value={acc} media={<CreditCard className={ic} />}
+              <ListInput outline label="Số tài khoản" type="text" inputMode="numeric" value={acc} media={<CreditCard className={ic} />}
                 onChange={(e) => setAcc(e.target.value)} />
-              <ListInput outline={wide} label="Tên chủ tài khoản" type="text" value={holder} placeholder="NGUYEN VAN A"
+              <ListInput outline label="Tên chủ tài khoản" type="text" value={holder} placeholder="NGUYEN VAN A"
                 inputClassName="uppercase" media={<UserRound className={ic} />} onChange={(e) => setHolder(e.target.value)} />
             </List>
             <Block className="!-mt-2 md:!mt-0 md:!mb-5 md:flex md:justify-end">
@@ -135,7 +141,7 @@ export default function ProfilePage() {
           <Card>
             <SectionTitle>Bảo mật</SectionTitle>
             <List strongIos insetIos className="md:!mt-10 md:!mb-4">
-              <ListInput outline={wide} label="Mật khẩu mới" type="password" autoComplete="new-password" value={pw} placeholder="Tối thiểu 6 ký tự"
+              <ListInput outline label="Mật khẩu mới" type="password" autoComplete="new-password" value={pw} placeholder="Tối thiểu 6 ký tự"
                 media={<KeyRound className={ic} />} onChange={(e) => setPw(e.target.value)} />
             </List>
             <Block className="!-mt-2 md:!mt-0 md:!mb-5 md:flex md:justify-end">

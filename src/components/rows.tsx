@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { MyGroupSummary, Person } from '../data'
 import { Avatar, Money } from './ui'
 
@@ -11,20 +11,30 @@ export function Signed({ value, hide, className = '' }: { value: number; hide?: 
   return <span className={'font-semibold ' + c + ' ' + className}>{hide ? HID : <Money value={value} sign />}</span>
 }
 
-/** Hàng bấm được: media | tiêu đề + phụ | phải | › */
-export function Row({ media, title, sub, right, onClick }: { media: ReactNode; title: ReactNode; sub?: ReactNode; right?: ReactNode; onClick?: () => void }) {
-  return (
-    <button onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-black/[.04] active:bg-black/[.06] dark:hover:bg-white/5">
-      {media}
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] font-semibold">{title}</span>
-        {sub && <span className="flex items-center gap-1.5 truncate text-[13px] opacity-55">{sub}</span>}
-      </span>
-      {right && <span className="shrink-0 text-right">{right}</span>}
-      <ChevronRight className="h-4 w-4 shrink-0 opacity-30" />
-    </button>
-  )
+/** Hàng danh sách: media | tiêu đề + phụ | phải | › (không có onClick → hàng tĩnh, không mũi tên) */
+export function Row({ media, title, sub, right, onClick, chevron = !!onClick }:
+  { media: ReactNode; title: ReactNode; sub?: ReactNode; right?: ReactNode; onClick?: () => void; chevron?: boolean }) {
+  const body = <>
+    {media}
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-[16px] font-semibold">{title}</span>
+      {sub && <span className="flex items-center gap-1.5 truncate text-[13px] opacity-55">{sub}</span>}
+    </span>
+    {right && <span className="shrink-0 text-right">{right}</span>}
+    {chevron && <ChevronRight className="h-4 w-4 shrink-0 opacity-30" />}
+  </>
+  const cls = 'flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left'
+  return onClick
+    ? <button onClick={onClick} className={cls + ' transition-colors hover:bg-black/[.04] active:bg-black/[.06] dark:hover:bg-white/5'}>{body}</button>
+    : <div className={cls}>{body}</div>
 }
+
+/** Tiêu đề mục nhỏ bên trong một khối */
+export const Sub = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
+  <div className="flex items-center justify-between gap-2 px-3 pt-4 pb-1 first:pt-1">
+    <h3 className="text-[16px] font-bold">{children}</h3>{right}
+  </div>
+)
 
 export function GroupRow({ g, hide, onClick }: { g: MyGroupSummary; hide?: boolean; onClick: () => void }) {
   const n = g.owedToMe - g.iOwe
@@ -60,3 +70,34 @@ export function Panel({ title, right, className = '', children }: { title: React
     </section>
   )
 }
+
+/** Vùng đầu trang màu mint: nút quay lại + tiêu đề + nội dung (thẻ trắng) */
+export function MintTop({ title, onBack, right, children }: { title?: ReactNode; onBack?: () => void; right?: ReactNode; children?: ReactNode }) {
+  return (
+    <section className="bg-[#d4ece1] px-4 pb-10 md:mx-4 md:mt-6 md:rounded-3xl md:p-5 dark:bg-[#0e2a22]">
+      {(title || onBack || right) && (
+        <header className="flex items-center gap-3 pb-3 max-md:pt-[calc(env(safe-area-inset-top)+12px)]">
+          {onBack && (
+            <button onClick={onBack} aria-label="Quay lại"
+              className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/70 active:bg-white dark:bg-white/10">
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1 truncate text-[17px] font-semibold">{title}</div>
+          {right}
+        </header>
+      )}
+      {children}
+    </section>
+  )
+}
+
+/** Thẻ trắng nổi trên nền mint */
+export const WhiteCard = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
+  <div className={'fade-up rounded-3xl bg-white shadow-[0_8px_24px_-10px_rgba(15,92,70,.25)] dark:bg-neutral-900 dark:shadow-none ' + className}>{children}</div>
+)
+
+/** Tấm nền trắng bo góc đè lên vùng mint (điện thoại) / thẻ (máy tính) */
+export const WhiteSheet = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
+  <section className={'relative -mt-6 rounded-t-[28px] bg-white pt-3 pb-2 md:mx-4 md:mt-4 md:rounded-3xl md:shadow-sm md:ring-1 md:ring-black/5 dark:bg-neutral-950 md:dark:bg-neutral-900 md:dark:ring-white/10 ' + className}>{children}</section>
+)

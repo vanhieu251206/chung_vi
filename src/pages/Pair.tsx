@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Block, Button, Checkbox, Chip, List, ListInput, ListItem, Navbar, Page, Segmented, SegmentedButton } from 'konsta/react'
-import { ArrowDownLeft, ArrowUpRight, Clock, Landmark } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ChevronLeft, Clock, Landmark, ReceiptText } from 'lucide-react'
 import { useGroupData, useGroupView, type GroupData } from '../data'
 import { rpc } from '../supabase'
-import { Avatar, Back, Loading, Money, SectionTitle, Sheet, useAction, Wrap } from '../components/ui'
+import { Avatar, Back, Loading, Money, Sheet, useAction, Wrap } from '../components/ui'
+import { Row, Sub } from '../components/rows'
 import { bankName, fmt, fmtDate, moneyInput, parseMoney, remain, timeAgo, vietQrUrl } from '../utils'
 import type { Debt, Member } from '../types'
 
@@ -21,6 +22,7 @@ export default function PairPage() {
   const v = useGroupView(data)
   const { busy, run } = useAction()
   const [payDir, setPayDir] = useState<'out' | 'in' | null>(null)
+  const nav = useNavigate()
 
   if (!data || !v) return <Page><Navbar title="" left={<Back />} /><Loading /></Page>
   const other = v.byId[mid!]
@@ -41,108 +43,132 @@ export default function PairPage() {
   const history = between.filter((p) => p.status !== 'pending')
   const net = theyOwe - iOwe
 
-  const debtList = (list: Debt[]) => (
-    <List strongIos insetIos dividersIos>
-      {list.map((d) => {
-        const e = exTitle(d.expense_id)
-        return (
-          <ListItem key={d.id}
-            title={e?.title || 'Khoản chi'}
-            subtitle={<span className="tabular">{e && fmtDate(e.expense_date)}{d.paid_amount > 0 && ` · đã trả ${fmt(d.paid_amount)}/${fmt(d.amount)}`}</span>}
-            after={<span className="tabular font-semibold text-black dark:text-white">{fmt(remain(d))}</span>} />
-        )
-      })}
-    </List>
-  )
+  const debtList = (list: Debt[]) => list.map((d) => {
+    const e = exTitle(d.expense_id)
+    return (
+      <Row key={d.id} title={e?.title || 'Khoản chi'}
+        media={<span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-black/5 dark:bg-white/10"><ReceiptText className="h-5 w-5 opacity-60" /></span>}
+        sub={<span className="tabular">{e && fmtDate(e.expense_date)}{d.paid_amount > 0 && ` · đã trả ${fmt(d.paid_amount)}/${fmt(d.amount)}`}</span>}
+        right={<span className="tabular text-[15px] font-semibold">{fmt(remain(d))}</span>} />
+    )
+  })
+  const outPending = pending.some((p) => p.from_member_id === me.id)
+  const inPending = pending.some((p) => p.from_member_id === other.id)
 
   return (
-    <Page className="pb-10">
-      <Navbar title={other.display_name} left={<Back />} />
+    <Page className="pb-10 max-md:!bg-white max-md:dark:!bg-neutral-950">
       <Wrap className="max-w-2xl">
+        {/* ---- Vùng mint: thẻ tóm tắt ở giữa + nút hành động ---- */}
+        <section className="bg-[#d4ece1] px-4 pb-10 md:mx-4 md:mt-6 md:rounded-3xl md:p-5 dark:bg-[#0e2a22]">
+          <header className="flex items-center gap-3 pb-3 max-md:pt-[calc(env(safe-area-inset-top)+12px)]">
+            <button onClick={() => nav(-1)} aria-label="Quay lại"
+              className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/70 active:bg-white dark:bg-white/10">
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+            <div className="min-w-0 flex-1 truncate text-[17px] font-semibold">Công nợ với {other.display_name}</div>
+          </header>
 
-      <div className="fade-up flex flex-col items-center gap-1.5 px-6 pt-6 pb-2 text-center">
-        <Avatar name={other.display_name} url={v.avatarOf(other)} size={76} virtual={!other.user_id} />
-        <div className="mt-2 text-[15px] opacity-60">
-          {net === 0 ? 'Hai bên không còn nợ nhau' : net > 0 ? `${other.display_name} còn nợ bạn` : `Bạn còn nợ ${other.display_name}`}
-        </div>
-        {net !== 0 && <Money value={net} className={'text-[38px] font-bold tracking-tight ' + (net > 0 ? 'text-primary' : 'text-red-500')} />}
-        {iOwe > 0 && theyOwe > 0 &&
-          <div className="tabular text-[13px] opacity-50">Bạn nợ {fmt(iOwe)} · {other.display_name} nợ bạn {fmt(theyOwe)}</div>}
-      </div>
-
-      {pending.map((p) => {
-        const mine = p.from_member_id === me.id
-        return (
-          <Block key={p.id} strong inset className="space-y-3 ring-2 ring-amber-400/60">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-500">
-                <Clock className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <b>{mine ? `Bạn báo đã trả ${fmt(p.amount)}` : `${other.display_name} báo đã trả bạn ${fmt(p.amount)}`}</b>
-                <div className="text-[13px] opacity-50">{timeAgo(p.created_at)}{p.payer_note && ' · ' + p.payer_note}</div>
-              </div>
+          <div className="fade-up flex flex-col items-center rounded-3xl bg-white px-5 pt-6 pb-5 text-center shadow-[0_8px_24px_-10px_rgba(15,92,70,.25)] dark:bg-neutral-900 dark:shadow-none">
+            <Avatar name={other.display_name} url={v.avatarOf(other)} size={72} virtual={!other.user_id} />
+            <div className="mt-3 text-[15px] opacity-60">
+              {net === 0 ? 'Hai bên không còn nợ nhau' : net > 0 ? `${other.display_name} còn nợ bạn` : `Bạn còn nợ ${other.display_name}`}
             </div>
-            {mine
-              ? <Button rounded tonal disabled={busy} onClick={() => run(() => rpc('cancel_payment', { p_payment: p.id }), 'Đã hủy')}>Hủy yêu cầu</Button>
-              : <div className="grid grid-cols-2 gap-2">
-                <Button rounded tonal disabled={busy} className="!bg-red-500/10 !text-red-500"
-                  onClick={() => run(() => rpc('respond_payment', { p_payment: p.id, p_accept: false, p_note: '' }), 'Đã từ chối')}>Chưa nhận</Button>
-                <Button rounded disabled={busy}
-                  onClick={() => run(() => rpc('respond_payment', { p_payment: p.id, p_accept: true, p_note: '' }), 'Đã xác nhận')}>Đã nhận tiền</Button>
-              </div>}
-          </Block>
-        )
-      })}
+            {net !== 0 && <Money value={net} sign className={'text-[36px] font-bold tracking-tight ' + (net > 0 ? 'text-primary' : 'text-red-500')} />}
+            <div className="mt-1 text-[13px] opacity-50">{data.group.name}</div>
 
-      {iOwe > 0 && <>
-        <SectionTitle right={<span className="tabular text-red-500">{fmt(iOwe)}</span>}>Bạn nợ {other.display_name}</SectionTitle>
-        {debtList(iOweList)}
-        <Block className="!mt-0">
-          <Button large rounded disabled={pending.some((p) => p.from_member_id === me.id)} onClick={() => setPayDir('out')}>
-            <ArrowUpRight className="mr-1.5 h-5 w-5" />{other.user_id ? 'Thanh toán' : 'Ghi nhận đã trả'}
-          </Button>
-        </Block>
-      </>}
+            {(iOwe > 0 || theyOwe > 0) && (
+              <div className="mt-4 grid w-full grid-cols-2 border-t border-black/[.06] pt-3 text-left dark:border-white/10">
+                <div>
+                  <div className="text-[12px] opacity-55">Bạn nợ</div>
+                  <div className="text-[16px] font-semibold text-red-500"><Money value={iOwe} /></div>
+                </div>
+                <div className="border-l border-black/[.06] pl-4 dark:border-white/10">
+                  <div className="text-[12px] opacity-55">Nợ bạn</div>
+                  <div className="text-[16px] font-semibold text-primary"><Money value={theyOwe} /></div>
+                </div>
+              </div>
+            )}
 
-      {theyOwe > 0 && <>
-        <SectionTitle right={<span className="tabular text-primary">{fmt(theyOwe)}</span>}>{other.display_name} nợ bạn</SectionTitle>
-        {debtList(theyOweList)}
-        <Block className="!mt-0">
-          <Button large rounded tonal disabled={pending.some((p) => p.from_member_id === other.id)} onClick={() => setPayDir('in')}>
-            <ArrowDownLeft className="mr-1.5 h-5 w-5" />Ghi nhận đã nhận tiền
-          </Button>
-        </Block>
-      </>}
+            <div className="mt-4 flex w-full flex-col gap-2">
+              {iOwe > 0 && (
+                <Button large rounded disabled={outPending} onClick={() => setPayDir('out')}>
+                  <ArrowUpRight className="mr-1.5 h-5 w-5" />{other.user_id ? 'Thanh toán' : 'Ghi nhận đã trả'}
+                </Button>
+              )}
+              {theyOwe > 0 && (
+                <Button large rounded outline disabled={inPending} onClick={() => setPayDir('in')}>
+                  <ArrowDownLeft className="mr-1.5 h-5 w-5" />Ghi nhận đã nhận tiền
+                </Button>
+              )}
+            </div>
+          </div>
+        </section>
 
-      {history.length > 0 && <>
-        <SectionTitle>Lịch sử thanh toán</SectionTitle>
-        <List strongIos insetIos dividersIos>
-          {history.map((p) => {
-            const [label, color] = STATUS[p.status]
-            const out = p.from_member_id === me.id
+        {/* ---- Tấm trắng: yêu cầu chờ, chi tiết khoản, lịch sử ---- */}
+        <section className="relative -mt-6 rounded-t-[28px] bg-white px-2 pt-4 pb-4 md:mx-4 md:mt-4 md:rounded-3xl md:p-2 md:shadow-sm md:ring-1 md:ring-black/5 dark:bg-neutral-950 md:dark:bg-neutral-900 md:dark:ring-white/10">
+          {pending.map((p) => {
+            const mine = p.from_member_id === me.id
             return (
-              <ListItem key={p.id}
-                media={<div className={'flex h-9 w-9 items-center justify-center rounded-full '
-                  + (out ? 'bg-red-500/10 text-red-500' : 'bg-primary/10 text-primary')}>
-                  {out ? <ArrowUpRight className="h-[18px] w-[18px]" /> : <ArrowDownLeft className="h-[18px] w-[18px]" />}
-                </div>}
-                title={out ? `Bạn → ${other.display_name}` : `${other.display_name} → bạn`}
-                subtitle={<>{fmtDate(p.resolved_at || p.created_at)}{p.payer_note && ' · ' + p.payer_note}</>}
-                after={<div className="text-right">
-                  <div className="tabular font-semibold text-black dark:text-white">{fmt(p.amount)}</div>
-                  <div className={'text-[12px] ' + color}>{label}</div>
-                </div>} />
+              <div key={p.id} className="mx-1 mb-3 space-y-3 rounded-2xl bg-amber-500/[.08] p-3 ring-1 ring-amber-500/30">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-500">
+                    <Clock className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <b>{mine ? `Bạn báo đã trả ${fmt(p.amount)}` : `${other.display_name} báo đã trả bạn ${fmt(p.amount)}`}</b>
+                    <div className="text-[13px] opacity-55">{timeAgo(p.created_at)}{p.payer_note && ' · ' + p.payer_note}</div>
+                  </div>
+                </div>
+                {mine
+                  ? <Button rounded tonal disabled={busy} onClick={() => run(() => rpc('cancel_payment', { p_payment: p.id }), 'Đã hủy')}>Hủy yêu cầu</Button>
+                  : <div className="grid grid-cols-2 gap-2">
+                    <Button rounded tonal disabled={busy} className="!bg-red-500/10 !text-red-500"
+                      onClick={() => run(() => rpc('respond_payment', { p_payment: p.id, p_accept: false, p_note: '' }), 'Đã từ chối')}>Chưa nhận</Button>
+                    <Button rounded disabled={busy}
+                      onClick={() => run(() => rpc('respond_payment', { p_payment: p.id, p_accept: true, p_note: '' }), 'Đã xác nhận')}>Đã nhận tiền</Button>
+                  </div>}
+              </div>
             )
           })}
-        </List>
-      </>}
 
-      {payDir && (
-        <PaySheet key={payDir} data={data} me={me} other={other} dir={payDir}
-          debts={payDir === 'out' ? iOweList : theyOweList}
-          onClose={() => setPayDir(null)} onDone={() => { setPayDir(null); reload() }} />
-      )}
+          {iOwe > 0 && <>
+            <Sub right={<span className="tabular text-[15px] font-semibold text-red-500">{fmt(iOwe)}</span>}>Bạn nợ {other.display_name}</Sub>
+            {debtList(iOweList)}
+          </>}
+          {theyOwe > 0 && <>
+            <Sub right={<span className="tabular text-[15px] font-semibold text-primary">{fmt(theyOwe)}</span>}>{other.display_name} nợ bạn</Sub>
+            {debtList(theyOweList)}
+          </>}
+
+          {history.length > 0 && <>
+            <Sub>Lịch sử thanh toán</Sub>
+            {history.map((p) => {
+              const [label, color] = STATUS[p.status]
+              const out = p.from_member_id === me.id
+              return (
+                <Row key={p.id}
+                  media={<div className={'flex h-10 w-10 items-center justify-center rounded-full '
+                    + (out ? 'bg-red-500/10 text-red-500' : 'bg-primary/10 text-primary')}>
+                    {out ? <ArrowUpRight className="h-[18px] w-[18px]" /> : <ArrowDownLeft className="h-[18px] w-[18px]" />}
+                  </div>}
+                  title={out ? `Bạn → ${other.display_name}` : `${other.display_name} → bạn`}
+                  sub={<>{fmtDate(p.resolved_at || p.created_at)}{p.payer_note && ' · ' + p.payer_note}</>}
+                  right={<>
+                    <span className="tabular block text-[15px] font-semibold">{fmt(p.amount)}</span>
+                    <span className={'block text-[12px] ' + color}>{label}</span>
+                  </>} />
+              )
+            })}
+          </>}
+          {net === 0 && !pending.length && !history.length &&
+            <p className="py-6 text-center text-[14px] opacity-50">Chưa có khoản nào giữa hai bạn.</p>}
+        </section>
+
+        {payDir && (
+          <PaySheet key={payDir} data={data} me={me} other={other} dir={payDir}
+            debts={payDir === 'out' ? iOweList : theyOweList}
+            onClose={() => setPayDir(null)} onDone={() => { setPayDir(null); reload() }} />
+        )}
       </Wrap>
     </Page>
   )

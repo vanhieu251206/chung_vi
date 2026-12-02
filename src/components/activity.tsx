@@ -28,15 +28,16 @@ export function ActivityIcon({ type }: { type: string }) {
 }
 
 /** Một dòng hoạt động: icon | tiêu đề + nhóm · thời gian | số tiền */
-export function ActivityRow({ a, group, hide, onClick }: { a: Activity; group?: string; hide?: boolean; onClick: () => void }) {
+export function ActivityRow({ a, group, hide, onClick }: { a: Activity; group?: string; hide?: boolean; onClick?: () => void }) {
+  const Tag = onClick ? 'button' : 'div'
   return (
-    <button onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-black/[.04] active:bg-black/[.06] dark:hover:bg-white/5">
+    <Tag onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-black/[.04] active:bg-black/[.06] dark:hover:bg-white/5">
       <ActivityIcon type={a.type} />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 block text-[15px]">{a.title}</span>
         <span className="block truncate text-[13px] opacity-55">{group ? group + ' · ' : ''}{timeAgo(a.created_at)}</span>
       </span>
       {a.amount != null && <span className="shrink-0 text-[14px] font-semibold">{hide ? '••••' : <Money value={a.amount} />}</span>}
-    </button>
+    </Tag>
   )
 }

@@ -105,32 +105,34 @@ export default function AuthPage() {
   const needPass = mode === 'login' || mode === 'register' || mode === 'reset'
 
   return (
-    <Page>
-      <div className="flex flex-col items-center px-6 pt-[calc(env(safe-area-inset-top)+56px)] pb-4">
+    <Page className="!bg-white dark:!bg-neutral-950">
+      {/* Vùng mint với logo, form nằm trên tấm trắng bo góc */}
+      <div className="flex flex-col items-center bg-[#d4ece1] px-6 pt-[calc(env(safe-area-inset-top)+48px)] pb-14 dark:bg-[#0e2a22]">
         <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt=""
           className="h-20 w-20 rounded-[22px] shadow-xl shadow-primary/30" />
         <h1 className="mt-4 text-3xl font-bold tracking-tight">Chung Ví</h1>
         <p className="mt-1 text-[15px] opacity-55">Chia tiền nhóm, minh bạch và nhẹ nhàng</p>
       </div>
 
-      <form onSubmit={submit} key={mode} className="fade-up">
+      <form onSubmit={submit} key={mode}
+        className="fade-up relative mx-auto -mt-7 max-w-md rounded-t-[28px] bg-white pt-3 pb-4 md:mb-10 md:rounded-3xl md:shadow-xl md:shadow-black/5 md:ring-1 md:ring-black/5 dark:bg-neutral-950 md:dark:bg-neutral-900 md:dark:ring-white/10">
         <div className="px-4 pt-4 pb-1 text-[22px] font-semibold ios:px-8">{TITLES[mode]}</div>
         <List strongIos insetIos>
           {mode === 'register' && (
-            <ListInput label="Tên hiển thị" type="text" placeholder="VD: Minh Anh" value={name} autoComplete="name"
+            <ListInput outline label="Tên hiển thị" type="text" placeholder="VD: Minh Anh" value={name} autoComplete="name"
               media={<UserRound className={ic} />} onChange={(e) => setName(e.target.value)} />
           )}
-          <ListInput label="Email" type="email" placeholder="ban@gmail.com" value={email} required
+          <ListInput outline label="Email" type="email" placeholder="ban@gmail.com" value={email} required
             autoComplete="email" inputMode="email" disabled={needOtp}
             media={<Mail className={ic} />} onChange={(e) => setEmail(e.target.value)} />
           {needOtp && (
-            <ListInput label="Mã OTP trong email" type="text" inputMode="numeric" autoComplete="one-time-code"
+            <ListInput outline label="Mã OTP trong email" type="text" inputMode="numeric" autoComplete="one-time-code"
               maxLength={10} required value={otp} placeholder="••••••"
               inputClassName="!text-2xl !font-semibold tracking-[0.3em]"
               media={<ShieldCheck className={ic} />} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} />
           )}
           {needPass && (
-            <ListInput label={mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu'} type="password" required minLength={6}
+            <ListInput outline label={mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu'} type="password" required minLength={6}
               value={password} placeholder="Tối thiểu 6 ký tự"
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               media={<KeyRound className={ic} />} onChange={(e) => setPassword(e.target.value)} />

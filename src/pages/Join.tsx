@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Block, BlockFooter, Button, List, ListItem, Navbar, Page, Radio } from 'konsta/react'
 import { errMsg, rpc } from '../supabase'
-import { Avatar, Header, Spinner, useAction } from '../components/ui'
+import { Avatar, Back, Loading, SectionTitle, useAction } from '../components/ui'
 
 interface Preview {
   id: string
@@ -32,42 +33,43 @@ export default function JoinPage() {
   }, 'Đã tham gia nhóm')
 
   return (
-    <div className="page">
-      <Header title="Tham gia nhóm" back="/" />
-      {err && <div className="card"><p className="neg">{err}</p><button className="btn secondary" onClick={() => nav('/')}>Về trang chủ</button></div>}
-      {!pv && !err && <Spinner />}
+    <Page>
+      <Navbar title="Tham gia nhóm" left={<Back to="/" />} />
+      {err && (
+        <Block strong inset className="text-center">
+          <p className="text-red-500">{err}</p>
+          <Button rounded tonal className="mt-3" onClick={() => nav('/')}>Về trang chủ</Button>
+        </Block>
+      )}
+      {!pv && !err && <Loading />}
       {pv && (
-        <div className="gap">
-          <div className="card center" style={{ flexDirection: 'column', gap: 8 }}>
-            <Avatar name={pv.name} size={64} />
-            <h2 style={{ margin: 0 }}>{pv.name}</h2>
-            {pv.description && <p className="muted" style={{ margin: 0 }}>{pv.description}</p>}
-            <span className="small muted">{pv.member_count} thành viên</span>
+        <div className="fade-up">
+          <div className="flex flex-col items-center gap-2 px-6 pt-8 pb-4 text-center">
+            <Avatar name={pv.name} size={80} />
+            <h2 className="mt-2 text-2xl font-bold">{pv.name}</h2>
+            {pv.description && <p className="opacity-60">{pv.description}</p>}
+            <span className="text-[14px] opacity-50">{pv.member_count} thành viên · mã {code}</span>
           </div>
 
           {pv.virtual_members.length > 0 && <>
-            <div className="section-title">Bạn có phải là một trong số này?</div>
-            <p className="small muted" style={{ margin: '-4px 4px 4px' }}>
-              Chọn nếu ai đó đã thêm bạn dưới dạng thành viên ảo, để nhận lại các khoản chi/nợ cũ.
-            </p>
-            <div className="list">
-              <label className="item">
-                <input type="radio" className="check" checked={claim === null} onChange={() => setClaim(null)} />
-                <div className="grow">Không, tôi là thành viên mới</div>
-              </label>
+            <SectionTitle>Bạn có phải là một trong số này?</SectionTitle>
+            <List strongIos insetIos dividersIos className="!mb-2">
+              <ListItem label title="Không, tôi là thành viên mới"
+                media={<Radio component="div" checked={claim === null} onChange={() => setClaim(null)} />} />
               {pv.virtual_members.map((m) => (
-                <label key={m.id} className="item">
-                  <input type="radio" className="check" checked={claim === m.id} onChange={() => setClaim(m.id)} />
-                  <Avatar name={m.display_name} size={32} virtual />
-                  <div className="grow">{m.display_name}</div>
-                </label>
+                <ListItem key={m.id} label title={m.display_name}
+                  media={<div className="flex items-center gap-3">
+                    <Radio component="div" checked={claim === m.id} onChange={() => setClaim(m.id)} />
+                    <Avatar name={m.display_name} size={32} virtual />
+                  </div>} />
               ))}
-            </div>
+            </List>
+            <BlockFooter>Chọn nếu ai đó đã thêm bạn dưới dạng thành viên ảo, để nhận lại các khoản chi / nợ cũ.</BlockFooter>
           </>}
 
-          <button className="btn" disabled={busy} onClick={join}>Tham gia nhóm</button>
+          <Block><Button large rounded disabled={busy} onClick={join}>Tham gia nhóm</Button></Block>
         </div>
       )}
-    </div>
+    </Page>
   )
 }

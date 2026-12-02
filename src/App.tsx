@@ -2,7 +2,9 @@ import { useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth'
 import { isConfigured } from './supabase'
-import { Spinner, ToastProvider } from './components/ui'
+import { App as KonstaApp } from 'konsta/react'
+import { DialogProvider, Loading, ToastProvider } from './components/ui'
+import { useKonstaTheme, useSystemDark } from './theme'
 import AuthPage from './pages/Auth'
 import Home from './pages/Home'
 import GroupPage from './pages/Group'
@@ -30,7 +32,7 @@ function Gate() {
     }
   }, [loading, session, loc.pathname, nav])
 
-  if (loading) return <div className="center" style={{ minHeight: '100dvh' }}><Spinner /></div>
+  if (loading) return <Loading />
   if (!session) return <AuthPage />
   return (
     <Routes>
@@ -47,19 +49,25 @@ function Gate() {
 }
 
 export default function App() {
+  const theme = useKonstaTheme()
+  useSystemDark()
   if (!isConfigured) {
     return (
-      <div className="page"><div className="card mt">
-        <h2>Chưa cấu hình Supabase</h2>
-        <p className="muted">Tạo file <code>.env</code> từ <code>.env.example</code> và điền VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY.</p>
-      </div></div>
+      <div className="p-6">
+        <h2 className="text-xl font-semibold">Chưa cấu hình Supabase</h2>
+        <p className="opacity-60">Tạo file <code>.env</code> từ <code>.env.example</code> và điền VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY.</p>
+      </div>
     )
   }
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <HashRouter><Gate /></HashRouter>
-      </AuthProvider>
-    </ToastProvider>
+    <KonstaApp theme={theme} safeAreas dark>
+      <ToastProvider>
+        <DialogProvider>
+          <AuthProvider>
+            <HashRouter><Gate /></HashRouter>
+          </AuthProvider>
+        </DialogProvider>
+      </ToastProvider>
+    </KonstaApp>
   )
 }

@@ -1,13 +1,20 @@
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { Block, BlockFooter, Button, Chip, Fab, List, ListInput, ListItem, Navbar, Page, Segmented, SegmentedButton } from 'konsta/react'
+import {
+  ArrowRightLeft, Ban, CircleCheck, CircleX, Clock, Copy, DoorOpen, Hand, Inbox, Pencil, Plus, ReceiptText,
+  Share2, Sparkles, Trash2, UserPlus, UserRound,
+} from 'lucide-react'
 import { useGroupData, useGroupView, type GroupData } from '../data'
 import { rpc } from '../supabase'
-import { Avatar, Empty, Header, Sheet, Spinner, useAction, useToast } from '../components/ui'
+import { Avatar, Back, Empty, Loading, Money, SectionTitle, Sheet, useAction, useDialog, useToast } from '../components/ui'
 import { fmt, fmtDate, inviteLink, remain, timeAgo } from '../utils'
 import type { Expense, Member } from '../types'
 
 type Tab = 'expenses' | 'debts' | 'members' | 'activity'
 type View = NonNullable<ReturnType<typeof useGroupView>>
+
+const TABS = [['expenses', 'Chi tiêu'], ['debts', 'Công nợ'], ['members', 'Thành viên'], ['activity', 'Hoạt động']] as const
 
 export default function GroupPage() {
   const { gid } = useParams()
@@ -19,49 +26,74 @@ export default function GroupPage() {
   const pick = (t: Tab) => { setTab(t); sessionStorage.setItem('tab-' + gid, t) }
 
   if (error) return (
-    <div className="page"><Header title="Nhóm" back="/" />
-      <div className="card"><p className="neg">{error}</p><button className="btn secondary" onClick={() => nav('/')}>Về trang chủ</button></div>
-    </div>
+    <Page>
+      <Navbar title="Nhóm" left={<Back to="/" />} />
+      <Block strong inset className="text-center">
+        <p className="text-red-500">{error}</p>
+        <Button rounded tonal className="mt-3" onClick={() => nav('/')}>Về trang chủ</Button>
+      </Block>
+    </Page>
   )
-  if (!data || !v) return <div className="page"><Header title="" back="/" /><Spinner /></div>
+  if (!data || !v) return <Page><Navbar title="" left={<Back to="/" />} /><Loading /></Page>
+
+  const showFab = v.me && (tab === 'expenses' || tab === 'debts')
 
   return (
-    <div className="page">
-      <Header title={data.group.name} back="/" />
+    <Page className={showFab ? 'pb-28' : 'pb-8'}>
+      <Navbar title={data.group.name} subtitle={`${data.members.filter((m) => m.active).length} thành viên`}
+        left={<Back to="/" />}
+        subnavbar={
+          <Segmented strong>
+            {TABS.map(([k, l]) => (
+              <SegmentedButton key={k} active={tab === k} onClick={() => pick(k)}>
+                <span className="relative">
+                  {l}
+                  {k === 'debts' && v.needMyConfirm.length > 0 &&
+                    <span className="absolute -top-0.5 -right-2 h-2 w-2 rounded-full bg-red-500" />}
+                </span>
+              </SegmentedButton>
+            ))}
+          </Segmented>
+        } />
 
-      <div className="hero" style={{ padding: 16 }}>
-        <div className="split">
-          <div><span className="small">Bạn nợ</span><b>{fmt(v.iOwe)}</b></div>
-          <div><span className="small">Được nhận</span><b>{fmt(v.owedToMe)}</b></div>
-          <div><span className="small">Tổng chi nhóm</span><b>{fmt(v.totalSpent)}</b></div>
-        </div>
+      <div className="hero mx-4 mt-4 grid grid-cols-3 gap-2 rounded-3xl p-4 text-white">
+        <Stat label="Bạn nợ" value={v.iOwe} />
+        <Stat label="Được nhận" value={v.owedToMe} />
+        <Stat label="Tổng chi" value={v.totalSpent} />
       </div>
 
-      <nav className="tabs mt">
-        {([['expenses', 'Khoản chi'], ['debts', 'Công nợ'], ['members', 'Thành viên'], ['activity', 'Hoạt động']] as const).map(([k, l]) => (
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>
-            {l}{k === 'debts' && v.needMyConfirm.length > 0 && <span className="dot" />}
-          </button>
-        ))}
-      </nav>
+      <div key={tab} className="fade-up">
+        {tab === 'expenses' && <ExpensesTab data={data} v={v} reload={reload} />}
+        {tab === 'debts' && <DebtsTab data={data} v={v} />}
+        {tab === 'members' && <MembersTab data={data} v={v} reload={reload} />}
+        {tab === 'activity' && <ActivityTab data={data} />}
+      </div>
 
-      {tab === 'expenses' && <ExpensesTab data={data} v={v} reload={reload} />}
-      {tab === 'debts' && <DebtsTab data={data} v={v} />}
-      {tab === 'members' && <MembersTab data={data} v={v} reload={reload} />}
-      {tab === 'activity' && <ActivityTab data={data} />}
-
-      {v.me && (tab === 'expenses' || tab === 'debts') &&
-        <button className="fab" onClick={() => nav(`/g/${gid}/expense/new`)}>＋ Thêm khoản chi</button>}
-    </div>
+      {showFab && (
+        <Fab className="fixed right-4 z-20" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
+          icon={<Plus className="h-6 w-6" />} text="Thêm khoản chi" textPosition="after"
+          onClick={() => nav(`/g/${gid}/expense/new`)} />
+      )}
+    </Page>
   )
 }
+
+const Stat = ({ label, value }: { label: string; value: number }) => (
+  <div className="min-w-0">
+    <div className="text-[12px] opacity-80">{label}</div>
+    <Money value={value} className="block truncate text-[16px] font-semibold" />
+  </div>
+)
+
+const Note = ({ children }: { children: ReactNode }) => (
+  <p className="mx-4 my-2 text-center text-[13px] opacity-50 ios:mx-8">{children}</p>
+)
 
 /* ------------------------------ Khoản chi ------------------------------ */
 function ExpensesTab({ data, v, reload }: { data: GroupData; v: View; reload: () => void }) {
   const [sel, setSel] = useState<Expense | null>(null)
-  if (!data.expenses.length) return <Empty icon="🧾" text="Chưa có khoản chi nào" />
+  if (!data.expenses.length) return <Empty icon={<ReceiptText className="h-8 w-8" />} text="Chưa có khoản chi nào" />
 
-  // nhóm theo tháng
   const byMonth = new Map<string, Expense[]>()
   for (const e of data.expenses) {
     const k = e.expense_date.slice(0, 7)
@@ -71,35 +103,32 @@ function ExpensesTab({ data, v, reload }: { data: GroupData; v: View; reload: ()
     <>
       {[...byMonth.entries()].map(([month, list]) => (
         <div key={month}>
-          <div className="section-title row">
-            <span className="grow">Tháng {month.slice(5)}/{month.slice(0, 4)}</span>
-            <span>{fmt(list.reduce((s, e) => s + e.amount, 0))}</span>
-          </div>
-          <div className="list">
+          <SectionTitle right={<span className="tabular font-normal opacity-60">{fmt(list.reduce((s, e) => s + e.amount, 0))}</span>}>
+            Tháng {month.slice(5)}/{month.slice(0, 4)}
+          </SectionTitle>
+          <List strongIos insetIos dividersIos>
             {list.map((e) => {
               const payer = v.byId[e.payer_member_id]
               const myShare = v.me ? data.shares.find((s) => s.expense_id === e.id && s.member_id === v.me!.id)?.share ?? 0 : 0
               const iPaid = v.me?.id === e.payer_member_id
               return (
-                <button key={e.id} className="item" onClick={() => setSel(e)}>
-                  <div className="center" style={{ width: 44, flexDirection: 'column', lineHeight: 1.1 }}>
-                    <b>{e.expense_date.slice(8, 10)}</b>
-                    <span className="small muted">th{Number(e.expense_date.slice(5, 7))}</span>
-                  </div>
-                  <div className="grow">
-                    <div className="title ellipsis">{e.title}</div>
-                    <div className="small muted ellipsis">{iPaid ? 'Bạn' : payer?.display_name} trả {fmt(e.amount)}</div>
-                  </div>
-                  <div className="right small">
-                    {iPaid
-                      ? (e.amount - myShare > 0 ? <><div className="muted">cho mượn</div><b className="pos">{fmt(e.amount - myShare)}</b></> : <span className="muted">—</span>)
-                      : myShare > 0 ? <><div className="muted">bạn nợ</div><b className="neg">{fmt(myShare)}</b></>
-                        : <span className="muted">không tham gia</span>}
-                  </div>
-                </button>
+                <ListItem key={e.id} link chevronIos={false} onClick={() => setSel(e)}
+                  media={<div className="flex h-11 w-11 flex-col items-center justify-center rounded-xl bg-primary/10 leading-none text-primary">
+                    <b className="text-[16px]">{e.expense_date.slice(8, 10)}</b>
+                    <span className="text-[10px] opacity-70">th{Number(e.expense_date.slice(5, 7))}</span>
+                  </div>}
+                  title={<span className="font-medium">{e.title}</span>}
+                  subtitle={<span className="tabular">{iPaid ? 'Bạn' : payer?.display_name} trả {fmt(e.amount)}</span>}
+                  after={iPaid
+                    ? (e.amount - myShare > 0
+                      ? <Amt label="cho mượn" value={e.amount - myShare} pos />
+                      : <span className="opacity-40">—</span>)
+                    : myShare > 0 ? <Amt label="bạn nợ" value={myShare} />
+                      : <span className="text-[13px] opacity-40">không tham gia</span>}
+                />
               )
             })}
-          </div>
+          </List>
         </div>
       ))}
       <ExpenseSheet data={data} v={v} expense={sel} onClose={() => setSel(null)} reload={reload} />
@@ -107,52 +136,68 @@ function ExpensesTab({ data, v, reload }: { data: GroupData; v: View; reload: ()
   )
 }
 
+const Amt = ({ label, value, pos }: { label: string; value: number; pos?: boolean }) => (
+  <div className="text-right">
+    <div className="text-[12px] opacity-50">{label}</div>
+    <div className={'tabular text-[15px] font-semibold ' + (pos ? 'text-primary' : 'text-red-500')}>{fmt(value)}</div>
+  </div>
+)
+
 function ExpenseSheet({ data, v, expense, onClose, reload }:
   { data: GroupData; v: View; expense: Expense | null; onClose: () => void; reload: () => void }) {
   const nav = useNavigate()
+  const dialog = useDialog()
   const { busy, run } = useAction()
-  if (!expense) return null
-  const shares = data.shares.filter((s) => s.expense_id === expense.id)
-  const debts = data.debts.filter((d) => d.expense_id === expense.id)
+  const e = expense
+  const shares = e ? data.shares.filter((s) => s.expense_id === e.id) : []
+  const debts = e ? data.debts.filter((d) => d.expense_id === e.id) : []
   const locked = debts.some((d) => d.paid_amount > 0)
-  const del = () => {
-    if (!confirm('Xóa khoản chi này?')) return
-    run(async () => { await rpc('delete_expense', { p_id: expense.id }); onClose(); reload() }, 'Đã xóa')
+  const del = async () => {
+    if (!e || !(await dialog.confirm({ title: 'Xóa khoản chi?', text: e.title, ok: 'Xóa', danger: true }))) return
+    run(async () => { await rpc('delete_expense', { p_id: e.id }); onClose(); reload() }, 'Đã xóa')
   }
   return (
-    <Sheet open onClose={onClose} title={expense.title}>
-      <div className="card center" style={{ flexDirection: 'column' }}>
-        <div style={{ fontSize: 32, fontWeight: 700 }}>{fmt(expense.amount)}</div>
-        <div className="small muted">{v.byId[expense.payer_member_id]?.display_name} trả · {fmtDate(expense.expense_date)}</div>
-        <span className="badge mt">{expense.split_type === 'equal' ? 'Chia đều' : 'Chia thủ công'}</span>
-      </div>
-      {expense.note && <p className="card small">{expense.note}</p>}
-      <div className="section-title">Phần chia</div>
-      <div className="list">
-        {shares.map((s) => {
-          const m = v.byId[s.member_id]
-          const d = debts.find((x) => x.from_member_id === s.member_id)
-          return (
-            <div key={s.member_id} className="item">
-              <Avatar name={m?.display_name || '?'} url={v.avatarOf(m)} size={32} virtual={!m?.user_id} />
-              <div className="grow">{m?.display_name}{m?.id === v.me?.id && ' (bạn)'}</div>
-              <div className="right">
-                <b>{fmt(s.share)}</b>
-                {d && <div className="small">{remain(d) === 0
-                  ? <span className="badge green">đã trả</span>
-                  : d.paid_amount > 0 ? <span className="badge amber">còn {fmt(remain(d))}</span> : null}</div>}
-                {s.member_id === expense.payer_member_id && <div className="small muted">người trả</div>}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      {v.me && <>
-        {locked && <p className="small muted center mt">Đã có người thanh toán nên không thể sửa/xóa.</p>}
-        <div className="btn-row mt">
-          <button className="btn secondary" disabled={locked} onClick={() => nav(`/g/${data.group.id}/expense/${expense.id}`)}>Sửa</button>
-          <button className="btn danger" disabled={locked || busy} onClick={del}>Xóa</button>
+    <Sheet opened={!!e} onClose={onClose} title={e?.title}>
+      {e && <>
+        <div className="flex flex-col items-center px-4 py-3">
+          <Money value={e.amount} className="text-[34px] font-bold" />
+          <div className="text-[14px] opacity-60">{v.byId[e.payer_member_id]?.display_name} trả · {fmtDate(e.expense_date)}</div>
+          <Chip className="mt-2">{e.split_type === 'equal' ? 'Chia đều' : 'Chia thủ công'}</Chip>
         </div>
+        {e.note && <Block strong inset className="!my-2 text-[14px]">{e.note}</Block>}
+        <SectionTitle>Phần chia</SectionTitle>
+        <List strongIos insetIos dividersIos>
+          {shares.map((s) => {
+            const m = v.byId[s.member_id]
+            const d = debts.find((x) => x.from_member_id === s.member_id)
+            return (
+              <ListItem key={s.member_id}
+                media={<Avatar name={m?.display_name || '?'} url={v.avatarOf(m)} size={32} virtual={!m?.user_id} />}
+                title={<>{m?.display_name}{m?.id === v.me?.id && <span className="opacity-50"> (bạn)</span>}</>}
+                after={<div className="text-right">
+                  <div className="tabular font-semibold text-black dark:text-white">{fmt(s.share)}</div>
+                  {s.member_id === e.payer_member_id && <div className="text-[12px] opacity-50">người trả</div>}
+                  {d && (remain(d) === 0
+                    ? <div className="text-[12px] text-primary">đã trả</div>
+                    : d.paid_amount > 0 ? <div className="text-[12px] text-amber-600">còn {fmt(remain(d))}</div> : null)}
+                </div>}
+              />
+            )
+          })}
+        </List>
+        {v.me && <>
+          {locked && <Note>Đã có người thanh toán nên không thể sửa / xóa.</Note>}
+          <Block className="grid grid-cols-2 gap-3">
+            <Button large rounded tonal disabled={locked}
+              onClick={() => { onClose(); nav(`/g/${data.group.id}/expense/${e.id}`) }}>
+              <Pencil className="mr-1.5 h-4 w-4" />Sửa
+            </Button>
+            <Button large rounded tonal disabled={locked || busy} onClick={del}
+              className="!bg-red-500/10 !text-red-500">
+              <Trash2 className="mr-1.5 h-4 w-4" />Xóa
+            </Button>
+          </Block>
+        </>}
       </>}
     </Sheet>
   )
@@ -161,104 +206,102 @@ function ExpenseSheet({ data, v, expense, onClose, reload }:
 /* ------------------------------ Công nợ ------------------------------ */
 function DebtsTab({ data, v }: { data: GroupData; v: View }) {
   const gid = data.group.id
+  const nav = useNavigate()
   const { busy, run } = useAction()
   const others = [...v.withMe.entries()].sort((a, b) => (b[1].theyOwe - b[1].iOwe) - (a[1].theyOwe - a[1].iOwe))
   const myPendingOut = v.me ? v.pending.filter((p) => p.from_member_id === v.me!.id) : []
+  const confirmed = data.payments.filter((p) => p.status === 'confirmed').length
 
   return (
     <>
       {v.needMyConfirm.length > 0 && <>
-        <div className="section-title">Chờ bạn xác nhận</div>
-        <div className="list">
-          {v.needMyConfirm.map((p) => {
-            const m = v.byId[p.from_member_id]
-            return (
-              <div key={p.id} className="item" style={{ flexWrap: 'wrap' }}>
-                <Avatar name={m?.display_name || '?'} url={v.avatarOf(m)} size={36} />
-                <div className="grow">
+        <SectionTitle>Chờ bạn xác nhận</SectionTitle>
+        {v.needMyConfirm.map((p) => {
+          const m = v.byId[p.from_member_id]
+          return (
+            <Block key={p.id} strong inset className="!my-2 space-y-3 ring-2 ring-amber-400/60">
+              <div className="flex items-center gap-3">
+                <Avatar name={m?.display_name || '?'} url={v.avatarOf(m)} size={40} />
+                <div className="min-w-0 flex-1">
                   <div><b>{m?.display_name}</b> báo đã trả bạn</div>
-                  <div className="small muted">{timeAgo(p.created_at)}{p.payer_note && ' · ' + p.payer_note}</div>
+                  <div className="truncate text-[13px] opacity-50">{timeAgo(p.created_at)}{p.payer_note && ' · ' + p.payer_note}</div>
                 </div>
-                <b className="pos">{fmt(p.amount)}</b>
-                <div className="btn-row" style={{ width: '100%' }}>
-                  <button className="btn sm danger" disabled={busy}
-                    onClick={() => run(() => rpc('respond_payment', { p_payment: p.id, p_accept: false, p_note: '' }), 'Đã từ chối')}>Chưa nhận được</button>
-                  <button className="btn sm" disabled={busy}
-                    onClick={() => run(() => rpc('respond_payment', { p_payment: p.id, p_accept: true, p_note: '' }), 'Đã xác nhận')}>Đã nhận tiền</button>
-                </div>
+                <Money value={p.amount} className="text-[17px] font-bold text-primary" />
               </div>
-            )
-          })}
-        </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button rounded tonal disabled={busy} className="!bg-red-500/10 !text-red-500"
+                  onClick={() => run(() => rpc('respond_payment', { p_payment: p.id, p_accept: false, p_note: '' }), 'Đã từ chối')}>
+                  Chưa nhận
+                </Button>
+                <Button rounded disabled={busy}
+                  onClick={() => run(() => rpc('respond_payment', { p_payment: p.id, p_accept: true, p_note: '' }), 'Đã xác nhận')}>
+                  Đã nhận tiền
+                </Button>
+              </div>
+            </Block>
+          )
+        })}
       </>}
 
       {myPendingOut.length > 0 && <>
-        <div className="section-title">Bạn đã báo trả (chờ xác nhận)</div>
-        <div className="list">
+        <SectionTitle>Bạn đã báo trả · chờ xác nhận</SectionTitle>
+        <List strongIos insetIos dividersIos>
           {myPendingOut.map((p) => (
-            <Link key={p.id} to={`/g/${gid}/pair/${p.to_member_id}`} className="item">
-              <div className="grow">Trả cho <b>{v.byId[p.to_member_id]?.display_name}</b></div>
-              <span className="badge amber">{fmt(p.amount)}</span>
-            </Link>
+            <ListItem key={p.id} link onClick={() => nav(`/g/${gid}/pair/${p.to_member_id}`)}
+              media={<Clock className="h-5 w-5 text-amber-500" />}
+              title={<>Trả cho <b>{v.byId[p.to_member_id]?.display_name}</b></>}
+              after={<span className="tabular font-semibold text-amber-600">{fmt(p.amount)}</span>} />
           ))}
-        </div>
+        </List>
       </>}
 
-      <div className="section-title">Của bạn</div>
-      {!v.me ? <p className="muted">Bạn không còn trong nhóm.</p> : others.length === 0
-        ? <div className="card center muted">🎉 Bạn không nợ ai và không ai nợ bạn</div>
+      <SectionTitle>Của bạn</SectionTitle>
+      {!v.me ? <Note>Bạn không còn trong nhóm.</Note> : others.length === 0
+        ? <Empty icon={<Sparkles className="h-8 w-8" />} text="Bạn không nợ ai và không ai nợ bạn" />
         : (
-          <div className="list">
+          <List strongIos insetIos dividersIos>
             {others.map(([mid, x]) => {
               const m = v.byId[mid]
               const n = x.theyOwe - x.iOwe
               return (
-                <Link key={mid} to={`/g/${gid}/pair/${mid}`} className="item">
-                  <Avatar name={m?.display_name || '?'} url={v.avatarOf(m)} size={40} virtual={!m?.user_id} />
-                  <div className="grow">
-                    <div className="title">{m?.display_name}</div>
-                    <div className="small muted">
-                      {x.iOwe > 0 && <>Bạn nợ {fmt(x.iOwe)}</>}
-                      {x.iOwe > 0 && x.theyOwe > 0 && ' · '}
-                      {x.theyOwe > 0 && <>Nợ bạn {fmt(x.theyOwe)}</>}
-                    </div>
-                  </div>
-                  <b className={n >= 0 ? 'pos' : 'neg'}>{n >= 0 ? '+' : '−'}{fmt(Math.abs(n))}</b>
-                  <span className="muted">›</span>
-                </Link>
+                <ListItem key={mid} link onClick={() => nav(`/g/${gid}/pair/${mid}`)}
+                  media={<Avatar name={m?.display_name || '?'} url={v.avatarOf(m)} size={40} virtual={!m?.user_id} />}
+                  title={<span className="font-medium">{m?.display_name}</span>}
+                  subtitle={<span className="tabular">
+                    {x.iOwe > 0 && <>Bạn nợ {fmt(x.iOwe)}</>}
+                    {x.iOwe > 0 && x.theyOwe > 0 && ' · '}
+                    {x.theyOwe > 0 && <>Nợ bạn {fmt(x.theyOwe)}</>}
+                  </span>}
+                  after={<Money value={n} sign className={'font-semibold ' + (n >= 0 ? 'text-primary' : 'text-red-500')} />}
+                />
               )
             })}
-          </div>
+          </List>
         )}
 
-      <div className="section-title">Toàn nhóm</div>
-      {v.pairs.length === 0 ? <div className="card center muted">Không còn công nợ</div> : (
-        <div className="list">
+      <SectionTitle>Toàn nhóm</SectionTitle>
+      {v.pairs.length === 0 ? <Note>Không còn công nợ</Note> : (
+        <List strongIos insetIos dividersIos>
           {v.pairs.map((p) => (
-            <div key={p.from + p.to} className="item">
-              <div className="grow small">
-                <b>{v.byId[p.from]?.display_name}</b> <span className="muted">nợ</span> <b>{v.byId[p.to]?.display_name}</b>
-              </div>
-              <b>{fmt(p.total)}</b>
-            </div>
+            <ListItem key={p.from + p.to}
+              media={<ArrowRightLeft className="h-4 w-4 opacity-40" />}
+              title={<span className="text-[15px]">
+                <b>{v.byId[p.from]?.display_name}</b> <span className="opacity-50">nợ</span> <b>{v.byId[p.to]?.display_name}</b>
+              </span>}
+              after={<span className="tabular font-semibold text-black dark:text-white">{fmt(p.total)}</span>} />
           ))}
-        </div>
+        </List>
       )}
-      <MyPaymentsHint data={data} v={v} />
+      {confirmed > 0 && v.me && <Note>{confirmed} khoản thanh toán đã xác nhận · xem chi tiết trong từng người</Note>}
     </>
   )
-}
-
-function MyPaymentsHint({ data, v }: { data: GroupData; v: View }) {
-  const n = data.payments.filter((p) => p.status === 'confirmed').length
-  if (!n || !v.me) return null
-  return <p className="small muted center mt">{n} khoản thanh toán đã xác nhận · xem chi tiết trong từng người</p>
 }
 
 /* ------------------------------ Thành viên ------------------------------ */
 function MembersTab({ data, v, reload }: { data: GroupData; v: View; reload: () => void }) {
   const nav = useNavigate()
   const toast = useToast()
+  const dialog = useDialog()
   const { busy, run } = useAction()
   const [addOpen, setAddOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
@@ -283,16 +326,21 @@ function MembersTab({ data, v, reload }: { data: GroupData; v: View; reload: () 
     await rpc('add_virtual_member', { p_group: data.group.id, p_name: vname })
     setVname(''); setAddOpen(false); reload()
   }, 'Đã thêm')
-  const remove = (m: Member) => {
-    if (!confirm(`Xóa ${m.display_name} khỏi nhóm?`)) return
+  const remove = async (m: Member) => {
+    if (!(await dialog.confirm({ title: `Xóa ${m.display_name}?`, text: 'Thành viên sẽ bị xóa khỏi nhóm.', ok: 'Xóa', danger: true }))) return
     run(async () => { await rpc('remove_member', { p_member: m.id }); reload() }, 'Đã xóa thành viên')
   }
-  const leave = () => {
-    if (!confirm('Rời khỏi nhóm này?')) return
+  const leave = async () => {
+    if (!(await dialog.confirm({ title: 'Rời khỏi nhóm?', text: data.group.name, ok: 'Rời nhóm', danger: true }))) return
     run(async () => { await rpc('leave_group', { p_group: data.group.id }); nav('/', { replace: true }) }, 'Đã rời nhóm')
   }
-  const delGroup = () => {
-    if (prompt(`Gõ "XOA" để xóa vĩnh viễn nhóm "${data.group.name}" và toàn bộ dữ liệu`)?.trim().toUpperCase() !== 'XOA') return
+  const delGroup = async () => {
+    const t = await dialog.prompt({
+      title: 'Xóa vĩnh viễn nhóm?',
+      text: `Toàn bộ dữ liệu của "${data.group.name}" sẽ mất. Gõ XOA để xác nhận.`,
+      ok: 'Xóa nhóm', danger: true, input: { placeholder: 'XOA' },
+    })
+    if (t?.trim().toUpperCase() !== 'XOA') return
     run(async () => { await rpc('delete_group', { p_group: data.group.id }); nav('/', { replace: true }) }, 'Đã xóa nhóm')
   }
   const saveGroup = () => run(async () => {
@@ -302,81 +350,95 @@ function MembersTab({ data, v, reload }: { data: GroupData; v: View; reload: () 
 
   return (
     <>
-      <div className="card gap">
-        <div className="small muted center">Mã mời nhóm</div>
-        <div className="code" onClick={copyCode}>{data.group.invite_code}</div>
-        <div className="btn-row">
-          <button className="btn secondary" onClick={copyCode}>Copy mã</button>
-          <button className="btn" onClick={share}>Gửi link mời</button>
+      <Block strong inset className="text-center">
+        <div className="text-[13px] opacity-50">Mã mời nhóm</div>
+        <button onClick={copyCode}
+          className="my-2 w-full rounded-2xl bg-primary/10 py-3 font-mono text-[30px] font-bold tracking-[0.25em] text-primary active:opacity-70">
+          {data.group.invite_code}
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button rounded tonal onClick={copyCode}><Copy className="mr-1.5 h-4 w-4" />Copy mã</Button>
+          <Button rounded onClick={share}><Share2 className="mr-1.5 h-4 w-4" />Gửi link</Button>
         </div>
-      </div>
+      </Block>
 
-      <div className="section-title row"><span className="grow">{active.length} thành viên</span>
-        <button className="btn sm ghost" onClick={() => setAddOpen(true)}>＋ Thành viên ảo</button></div>
-      <div className="list">
+      <SectionTitle right={<Button small clear inline onClick={() => setAddOpen(true)}>
+        <UserPlus className="mr-1 h-4 w-4" />Thành viên ảo</Button>}>
+        {active.length} thành viên
+      </SectionTitle>
+      <List strongIos insetIos dividersIos className="!mb-2">
         {active.map((m) => (
-          <div key={m.id} className="item">
-            <Avatar name={m.display_name} url={v.avatarOf(m)} size={40} virtual={!m.user_id} />
-            <div className="grow">
-              <div className="title">{m.display_name}{m.id === v.me?.id && ' (bạn)'}</div>
-              <div className="small muted">
-                {m.role === 'owner' ? 'Chủ nhóm' : m.user_id ? 'Thành viên' : 'Thành viên ảo — chưa có tài khoản'}
-              </div>
-            </div>
-            {v.isOwner && m.role !== 'owner' &&
-              <button className="btn sm danger" disabled={busy} onClick={() => remove(m)}>Xóa</button>}
-          </div>
+          <ListItem key={m.id}
+            media={<Avatar name={m.display_name} url={v.avatarOf(m)} size={40} virtual={!m.user_id} />}
+            title={<span className="font-medium">{m.display_name}{m.id === v.me?.id && <span className="opacity-50"> (bạn)</span>}</span>}
+            subtitle={m.role === 'owner' ? 'Chủ nhóm' : m.user_id ? 'Thành viên' : 'Thành viên ảo'}
+            after={v.isOwner && m.role !== 'owner' &&
+              <button disabled={busy} onClick={() => remove(m)} aria-label="Xóa"
+                className="rounded-full p-2 text-red-500 active:bg-red-500/10"><Trash2 className="h-5 w-5" /></button>}
+          />
         ))}
-      </div>
-      <p className="small muted" style={{ margin: '8px 4px' }}>
-        Thành viên ảo dùng cho người chưa cài app. Khi họ tham gia bằng mã mời, họ có thể chọn "nhận" thành viên ảo để giữ nguyên lịch sử.
-      </p>
+      </List>
+      <BlockFooter>Thành viên ảo dùng cho người chưa cài app. Khi họ tham gia bằng mã mời, họ có thể chọn "nhận" thành viên ảo để giữ nguyên lịch sử.</BlockFooter>
 
-      <div className="section-title">Nhóm</div>
-      <div className="gap">
-        {v.isOwner && <button className="btn secondary" onClick={() => setEditOpen(true)}>Sửa tên / mô tả nhóm</button>}
+      <SectionTitle>Nhóm</SectionTitle>
+      <List strongIos insetIos dividersIos>
+        {v.isOwner && <ListItem link title="Sửa tên / mô tả nhóm" media={<Pencil className="h-5 w-5 text-primary" />}
+          onClick={() => setEditOpen(true)} />}
         {v.isOwner
-          ? <button className="btn danger" disabled={busy} onClick={delGroup}>Xóa nhóm</button>
-          : <button className="btn danger" disabled={busy} onClick={leave}>Rời nhóm</button>}
-      </div>
+          ? <ListItem link chevronIos={false} title={<span className="text-red-500">Xóa nhóm</span>}
+            media={<Trash2 className="h-5 w-5 text-red-500" />} onClick={delGroup} />
+          : <ListItem link chevronIos={false} title={<span className="text-red-500">Rời nhóm</span>}
+            media={<DoorOpen className="h-5 w-5 text-red-500" />} onClick={leave} />}
+      </List>
 
-      <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Thêm thành viên ảo">
-        <form className="gap" onSubmit={(e) => { e.preventDefault(); addVirtual() }}>
-          <input className="input" autoFocus placeholder="Tên (VD: Nam)" value={vname} onChange={(e) => setVname(e.target.value)} />
-          <button className="btn" disabled={busy || !vname.trim()}>Thêm</button>
+      <Sheet opened={addOpen} onClose={() => setAddOpen(false)} title="Thêm thành viên ảo">
+        <form onSubmit={(e) => { e.preventDefault(); addVirtual() }}>
+          <List strongIos insetIos>
+            <ListInput label="Tên" type="text" placeholder="VD: Nam" value={vname} onChange={(e) => setVname(e.target.value)} />
+          </List>
+          <Block><Button large rounded type="submit" disabled={busy || !vname.trim()}>Thêm</Button></Block>
         </form>
       </Sheet>
-      <Sheet open={editOpen} onClose={() => setEditOpen(false)} title="Sửa nhóm">
-        <div className="gap">
-          <label className="field"><span>Tên nhóm</span><input className="input" value={gname} onChange={(e) => setGname(e.target.value)} /></label>
-          <label className="field"><span>Mô tả</span><input className="input" value={gdesc} onChange={(e) => setGdesc(e.target.value)} /></label>
-          <button className="btn" disabled={busy || !gname.trim()} onClick={saveGroup}>Lưu</button>
-        </div>
+      <Sheet opened={editOpen} onClose={() => setEditOpen(false)} title="Sửa nhóm">
+        <List strongIos insetIos>
+          <ListInput label="Tên nhóm" type="text" value={gname} onChange={(e) => setGname(e.target.value)} />
+          <ListInput label="Mô tả" type="text" value={gdesc} onChange={(e) => setGdesc(e.target.value)} />
+        </List>
+        <Block><Button large rounded disabled={busy || !gname.trim()} onClick={saveGroup}>Lưu</Button></Block>
       </Sheet>
     </>
   )
 }
 
 /* ------------------------------ Hoạt động ------------------------------ */
-const ACT_ICON: Record<string, string> = {
-  group_created: '✨', member_joined: '👋', member_left: '🚪', member_removed: '🚫', virtual_member_created: '👤',
-  expense_created: '🧾', expense_updated: '✏️', expense_deleted: '🗑️',
-  payment_created: '⏳', payment_confirmed: '✅', payment_rejected: '❌',
+const ACT: Record<string, [typeof Plus, string]> = {
+  group_created: [Sparkles, 'text-violet-500 bg-violet-500/10'],
+  member_joined: [Hand, 'text-sky-500 bg-sky-500/10'],
+  member_left: [DoorOpen, 'text-neutral-500 bg-neutral-500/10'],
+  member_removed: [Ban, 'text-red-500 bg-red-500/10'],
+  virtual_member_created: [UserRound, 'text-sky-500 bg-sky-500/10'],
+  expense_created: [ReceiptText, 'text-primary bg-primary/10'],
+  expense_updated: [Pencil, 'text-amber-500 bg-amber-500/10'],
+  expense_deleted: [Trash2, 'text-red-500 bg-red-500/10'],
+  payment_created: [Clock, 'text-amber-500 bg-amber-500/10'],
+  payment_confirmed: [CircleCheck, 'text-primary bg-primary/10'],
+  payment_rejected: [CircleX, 'text-red-500 bg-red-500/10'],
 }
 function ActivityTab({ data }: { data: GroupData }) {
-  if (!data.activities.length) return <Empty icon="📭" text="Chưa có hoạt động" />
+  if (!data.activities.length) return <Empty icon={<Inbox className="h-8 w-8" />} text="Chưa có hoạt động" />
   return (
-    <div className="list">
-      {data.activities.map((a) => (
-        <div key={a.id} className="item">
-          <div style={{ fontSize: 22, width: 32, textAlign: 'center' }}>{ACT_ICON[a.type] || '•'}</div>
-          <div className="grow">
-            <div className="small">{a.title}</div>
-            <div className="small muted">{timeAgo(a.created_at)}</div>
-          </div>
-          {a.amount != null && <b className="small">{fmt(a.amount)}</b>}
-        </div>
-      ))}
-    </div>
+    <List strongIos insetIos dividersIos className="!mt-4">
+      {data.activities.map((a) => {
+        const [Icon, cls] = ACT[a.type] || [Sparkles, 'opacity-50 bg-black/5']
+        return (
+          <ListItem key={a.id}
+            media={<div className={'flex h-9 w-9 items-center justify-center rounded-full ' + cls}><Icon className="h-[18px] w-[18px]" /></div>}
+            title={<span className="text-[15px] whitespace-normal">{a.title}</span>}
+            subtitle={timeAgo(a.created_at)}
+            after={a.amount != null && <span className="tabular text-[14px] font-semibold text-black dark:text-white">{fmt(a.amount)}</span>}
+          />
+        )
+      })}
+    </List>
   )
 }

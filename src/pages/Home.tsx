@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { Badge, Block, Button, List, ListInput, ListItem, Navbar, Page } from 'konsta/react'
+import { Plus, Ticket, UsersRound } from 'lucide-react'
 import { useAuth } from '../auth'
 import { useMyGroups } from '../data'
 import { rpc } from '../supabase'
-import { Avatar, Empty, Sheet, Spinner, useAction } from '../components/ui'
-import { fmt } from '../utils'
+import { Avatar, Empty, Loading, MainTabbar, Money, SectionTitle, Sheet, useAction } from '../components/ui'
 
 export default function Home() {
   const { profile } = useAuth()
@@ -29,78 +30,95 @@ export default function Home() {
 
   const join = () => {
     const c = code.trim().toUpperCase()
-    if (c) { setSheet(null); nav('/join/' + c) }
+    if (c) { setSheet(null); setCode(''); nav('/join/' + c) }
   }
 
   return (
-    <div className="page">
-      <header className="topbar">
-        <span className="icon-spacer" />
-        <h1>Chung Ví</h1>
-        <Link to="/profile" aria-label="Tài khoản" style={{ width: 40, display: 'flex', justifyContent: 'center' }}>
+    <Page className="pb-24">
+      <Navbar large transparent centerTitle title="Chung Ví"
+        right={<button onClick={() => nav('/profile')} aria-label="Tài khoản" className="mr-2">
           <Avatar name={profile?.display_name || '?'} url={profile?.avatar_url} size={34} />
-        </Link>
-      </header>
+        </button>} />
 
-      <div className="hero">
-        <div className="label">Xin chào {profile?.display_name || ''} 👋</div>
-        <div className="big">{net === 0 ? 'Không nợ ai' : (net > 0 ? '+' : '−') + fmt(Math.abs(net))}</div>
-        <div className="split">
-          <div><span className="small">Bạn nợ</span><b>{fmt(totalOwe)}</b></div>
-          <div><span className="small">Người khác nợ bạn</span><b>{fmt(totalOwed)}</b></div>
+      <div className="hero fade-up mx-4 mt-2 rounded-3xl p-5 text-white">
+        <div className="text-[15px] opacity-85">Xin chào {profile?.display_name || ''} 👋</div>
+        <div className="mt-1 text-[34px] font-bold leading-tight tracking-tight">
+          {net === 0 ? 'Không nợ ai' : <Money value={net} sign />}
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="rounded-2xl bg-white/15 px-3 py-2.5 backdrop-blur">
+            <div className="text-[13px] opacity-80">Bạn nợ</div>
+            <Money value={totalOwe} className="text-[17px] font-semibold" />
+          </div>
+          <div className="rounded-2xl bg-white/15 px-3 py-2.5 backdrop-blur">
+            <div className="text-[13px] opacity-80">Được nhận</div>
+            <Money value={totalOwed} className="text-[17px] font-semibold" />
+          </div>
         </div>
       </div>
 
-      <div className="btn-row mt">
-        <button className="btn" onClick={() => setSheet('create')}>＋ Tạo nhóm</button>
-        <button className="btn secondary" onClick={() => setSheet('join')}>Nhập mã mời</button>
-      </div>
+      <Block className="!my-5 grid grid-cols-2 gap-3">
+        <Button large rounded onClick={() => setSheet('create')}><Plus className="mr-1 h-5 w-5" />Tạo nhóm</Button>
+        <Button large rounded tonal onClick={() => setSheet('join')}><Ticket className="mr-1 h-5 w-5" />Mã mời</Button>
+      </Block>
 
-      <div className="section-title">Nhóm của bạn</div>
-      {error && <div className="card neg">{error} <button className="btn sm ghost" onClick={reload}>Thử lại</button></div>}
-      {!list && !error && <Spinner />}
-      {list && list.length === 0 && <Empty icon="👥" text="Chưa có nhóm nào. Tạo nhóm mới hoặc nhập mã mời từ bạn bè." />}
+      <SectionTitle>Nhóm của bạn</SectionTitle>
+      {error && (
+        <Block strong inset className="text-red-500">
+          {error} <Button small clear inline onClick={reload}>Thử lại</Button>
+        </Block>
+      )}
+      {!list && !error && <Loading />}
+      {list && list.length === 0 && (
+        <Empty icon={<UsersRound className="h-8 w-8" />} text="Chưa có nhóm nào. Tạo nhóm mới hoặc nhập mã mời từ bạn bè." />
+      )}
       {list && list.length > 0 && (
-        <div className="list">
+        <List strongIos insetIos dividersIos>
           {list.map((g) => {
             const n = g.owedToMe - g.iOwe
             return (
-              <Link key={g.group.id} to={'/g/' + g.group.id} className="item">
-                <Avatar name={g.group.name} size={44} />
-                <div className="grow">
-                  <div className="title ellipsis">{g.group.name}</div>
-                  <div className="small muted">{g.memberCount} thành viên
-                    {g.pendingForMe > 0 && <> · <span className="badge amber">{g.pendingForMe} chờ xác nhận</span></>}
-                  </div>
-                </div>
-                <div className="right small">
-                  {n === 0 ? <span className="muted">Đã cân</span>
-                    : <><div className="muted">{n > 0 ? 'được nhận' : 'bạn nợ'}</div>
-                      <b className={n > 0 ? 'pos' : 'neg'}>{fmt(Math.abs(n))}</b></>}
-                </div>
-              </Link>
+              <ListItem key={g.group.id} link chevronIos={false} onClick={() => nav('/g/' + g.group.id)}
+                media={<Avatar name={g.group.name} size={44} />}
+                title={<span className="font-semibold">{g.group.name}</span>}
+                subtitle={<span className="flex items-center gap-1.5">
+                  {g.memberCount} thành viên
+                  {g.pendingForMe > 0 && <Badge className="!bg-amber-500">{g.pendingForMe}</Badge>}
+                </span>}
+                after={n === 0
+                  ? <span className="text-[14px] opacity-50">Đã cân</span>
+                  : <div className="text-right">
+                    <div className="text-[12px] opacity-50">{n > 0 ? 'được nhận' : 'bạn nợ'}</div>
+                    <Money value={n} className={'text-[15px] font-semibold ' + (n > 0 ? 'text-primary' : 'text-red-500')} />
+                  </div>}
+              />
             )
           })}
-        </div>
+        </List>
       )}
 
-      <Sheet open={sheet === 'create'} onClose={() => setSheet(null)} title="Tạo nhóm mới">
-        <div className="gap">
-          <label className="field"><span>Tên nhóm</span>
-            <input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="VD: Phòng trọ 302, Đi Đà Lạt…" /></label>
-          <label className="field"><span>Mô tả (tuỳ chọn)</span>
-            <input className="input" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
-          <button className="btn" disabled={busy} onClick={create}>Tạo nhóm</button>
-        </div>
-      </Sheet>
-
-      <Sheet open={sheet === 'join'} onClose={() => setSheet(null)} title="Tham gia nhóm">
-        <form className="gap" onSubmit={(e) => { e.preventDefault(); join() }}>
-          <input className="input code" autoFocus maxLength={12} value={code} placeholder="MÃ MỜI"
-            onChange={(e) => setCode(e.target.value.toUpperCase())} autoCapitalize="characters" />
-          <button className="btn" disabled={!code.trim()}>Tiếp tục</button>
+      <Sheet opened={sheet === 'create'} onClose={() => setSheet(null)} title="Tạo nhóm mới">
+        <form onSubmit={(e) => { e.preventDefault(); create() }}>
+          <List strongIos insetIos>
+            <ListInput label="Tên nhóm" type="text" value={name} placeholder="VD: Phòng trọ 302, Đi Đà Lạt…"
+              onChange={(e) => setName(e.target.value)} />
+            <ListInput label="Mô tả (tuỳ chọn)" type="text" value={desc} onChange={(e) => setDesc(e.target.value)} />
+          </List>
+          <Block><Button large rounded type="submit" disabled={busy}>Tạo nhóm</Button></Block>
         </form>
       </Sheet>
-    </div>
+
+      <Sheet opened={sheet === 'join'} onClose={() => setSheet(null)} title="Tham gia nhóm">
+        <form onSubmit={(e) => { e.preventDefault(); join() }}>
+          <Block>
+            <input maxLength={12} value={code} placeholder="MÃ MỜI" autoCapitalize="characters"
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              className="w-full rounded-2xl bg-black/5 px-4 py-4 text-center font-mono !text-2xl font-bold tracking-[0.25em] outline-none dark:bg-white/10" />
+          </Block>
+          <Block><Button large rounded type="submit" disabled={!code.trim()}>Tiếp tục</Button></Block>
+        </form>
+      </Sheet>
+
+      <MainTabbar active="groups" />
+    </Page>
   )
 }

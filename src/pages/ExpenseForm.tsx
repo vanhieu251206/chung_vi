@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Block, Button, Checkbox, List, ListInput, ListItem, Navbar, Page, Segmented, SegmentedButton } from 'konsta/react'
+import { CalendarDays, CircleCheck, NotebookPen, Tag, Wallet } from 'lucide-react'
 import { useGroupData, useGroupView } from '../data'
 import { rpc } from '../supabase'
-import { Avatar, Header, Spinner, useAction } from '../components/ui'
+import { Avatar, Back, Loading, SectionTitle, useAction } from '../components/ui'
 import { fmt, moneyInput, parseMoney, splitEqual, todayISO } from '../utils'
+
+const ic = 'h-5 w-5 opacity-50'
 
 export default function ExpenseForm() {
   const { gid, eid } = useParams()
@@ -54,6 +58,10 @@ export default function ExpenseForm() {
     const others = parts.filter((x) => x !== id).reduce((s, x) => s + parseMoney(manual[x] || ''), 0)
     setManual((m) => ({ ...m, [id]: moneyInput(Math.max(0, amount - others)) }))
   }
+  const toManual = () => {
+    if (split === 'equal') setManual(Object.fromEntries(Object.entries(splitEqual(amount, parts)).map(([k, x]) => [k, moneyInput(x)])))
+    setSplit('manual')
+  }
 
   const save = () => run(async () => {
     if (!title.trim()) throw new Error('Nhập nội dung khoản chi')
@@ -68,72 +76,82 @@ export default function ExpenseForm() {
     nav(-1)
   }, eid ? 'Đã lưu' : 'Đã thêm khoản chi')
 
-  if (!data || !v || !ready) return <div className="page"><Header title="" back /><Spinner /></div>
+  const pageTitle = eid ? 'Sửa khoản chi' : 'Thêm khoản chi'
+  if (!data || !v || !ready) return <Page><Navbar title={pageTitle} left={<Back />} /><Loading /></Page>
 
   return (
-    <div className="page">
-      <Header title={eid ? 'Sửa khoản chi' : 'Thêm khoản chi'} back />
-      <div className="gap">
-        <input className="input money" inputMode="numeric" placeholder="0đ" value={amountStr} autoFocus={!eid}
-          onChange={(e) => setAmountStr(moneyInput(parseMoney(e.target.value)))} />
-        <div className="small muted center" style={{ marginTop: -6 }}>Mẹo: gõ 150k = 150.000đ</div>
+    <Page className="pb-10">
+      <Navbar title={pageTitle} left={<Back />}
+        right={<Button clear small inline disabled={busy} onClick={save} className="!font-semibold">Lưu</Button>} />
 
-        <label className="field"><span>Nội dung</span>
-          <input className="input" placeholder="VD: Ăn lẩu, tiền điện…" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-
-        <div className="btn-row">
-          <label className="field"><span>Ngày</span>
-            <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-          <label className="field"><span>Người trả</span>
-            <select className="input" value={payer} onChange={(e) => setPayer(e.target.value)}>
-              {active.map((m) => <option key={m.id} value={m.id}>{m.display_name}{m.id === v.me?.id ? ' (bạn)' : ''}</option>)}
-            </select></label>
-        </div>
-
-        <div className="field"><span>Cách chia</span>
-          <div className="seg">
-            <button className={split === 'equal' ? 'on' : ''} onClick={() => setSplit('equal')}>Chia đều</button>
-            <button className={split === 'manual' ? 'on' : ''} onClick={() => {
-              if (split === 'equal') setManual(Object.fromEntries(Object.entries(splitEqual(amount, parts)).map(([k, x]) => [k, moneyInput(x)])))
-              setSplit('manual')
-            }}>Nhập từng người</button>
-          </div>
-        </div>
-
-        <div className="field">
-          <span className="row"><span className="grow">Người tham gia ({parts.length})</span>
-            <button className="btn sm ghost" onClick={() => setParts(parts.length === active.length ? [] : active.map((m) => m.id))}>
-              {parts.length === active.length ? 'Bỏ chọn hết' : 'Chọn tất cả'}</button></span>
-          <div className="list">
-            {active.map((m) => {
-              const on = parts.includes(m.id)
-              return (
-                <div key={m.id} className="item" style={{ cursor: 'default' }}>
-                  <input type="checkbox" className="check" checked={on} onChange={() => toggle(m.id)} />
-                  <Avatar name={m.display_name} url={v.avatarOf(m)} size={32} virtual={!m.user_id} />
-                  <div className="grow ellipsis" onClick={() => toggle(m.id)}>{m.display_name}</div>
-                  {on && (split === 'equal'
-                    ? <b>{fmt(shares[m.id] || 0)}</b>
-                    : <input className="input" style={{ width: 130, textAlign: 'right', padding: '8px 10px' }} inputMode="numeric"
-                        value={manual[m.id] || ''} placeholder="0"
-                        onFocus={() => !manual[m.id] && fillRest(m.id)}
-                        onChange={(e) => setManual((x) => ({ ...x, [m.id]: moneyInput(parseMoney(e.target.value)) }))} />)}
-                </div>
-              )
-            })}
-          </div>
-          {split === 'manual' && amount > 0 && (
-            <div className={'small right ' + (diff === 0 ? 'pos' : 'neg')}>
-              {diff === 0 ? '✓ Khớp tổng tiền' : diff > 0 ? `Còn thiếu ${fmt(diff)}` : `Dư ${fmt(-diff)}`}
-            </div>
-          )}
-        </div>
-
-        <label className="field"><span>Ghi chú</span>
-          <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} /></label>
-
-        <button className="btn" disabled={busy} onClick={save}>{busy ? 'Đang lưu…' : 'Lưu khoản chi'}</button>
+      {/* Số tiền lớn */}
+      <div className="px-4 pt-6 pb-2 text-center">
+        <input inputMode="numeric" placeholder="0" value={amountStr} autoFocus={!eid}
+          onChange={(e) => setAmountStr(moneyInput(parseMoney(e.target.value)))}
+          className="tabular w-full bg-transparent text-center !text-[44px] font-bold tracking-tight text-primary outline-none placeholder:text-black/20 dark:placeholder:text-white/20" />
+        <div className="text-[13px] opacity-50">VNĐ · mẹo: gõ 150k = 150.000đ</div>
       </div>
-    </div>
+
+      <List strongIos insetIos>
+        <ListInput label="Nội dung" type="text" placeholder="VD: Ăn lẩu, tiền điện…" value={title}
+          media={<Tag className={ic} />} onChange={(e) => setTitle(e.target.value)} />
+        <ListInput label="Ngày" type="date" value={date} media={<CalendarDays className={ic} />}
+          onChange={(e) => setDate(e.target.value)} />
+        <ListInput label="Người trả" type="select" dropdown value={payer} media={<Wallet className={ic} />}
+          onChange={(e) => setPayer(e.target.value)}>
+          {active.map((m) => <option key={m.id} value={m.id}>{m.display_name}{m.id === v.me?.id ? ' (bạn)' : ''}</option>)}
+        </ListInput>
+      </List>
+
+      <SectionTitle>Cách chia</SectionTitle>
+      <Block className="!my-2">
+        <Segmented strong>
+          <SegmentedButton active={split === 'equal'} onClick={() => setSplit('equal')}>Chia đều</SegmentedButton>
+          <SegmentedButton active={split === 'manual'} onClick={toManual}>Nhập từng người</SegmentedButton>
+        </Segmented>
+      </Block>
+
+      <SectionTitle right={
+        <Button small clear inline onClick={() => setParts(parts.length === active.length ? [] : active.map((m) => m.id))}>
+          {parts.length === active.length ? 'Bỏ chọn hết' : 'Chọn tất cả'}
+        </Button>}>
+        Người tham gia ({parts.length})
+      </SectionTitle>
+      <List strongIos insetIos dividersIos>
+        {active.map((m) => {
+          const on = parts.includes(m.id)
+          return (
+            <ListItem key={m.id}
+              media={<div className="flex items-center gap-3">
+                <Checkbox component="div" checked={on} onChange={() => toggle(m.id)} />
+                <Avatar name={m.display_name} url={v.avatarOf(m)} size={32} virtual={!m.user_id} />
+              </div>}
+              title={<span onClick={() => toggle(m.id)} className={on ? '' : 'opacity-45'}>{m.display_name}</span>}
+              after={on && (split === 'equal'
+                ? <span className="tabular font-semibold text-black dark:text-white">{fmt(shares[m.id] || 0)}</span>
+                : <input inputMode="numeric" value={manual[m.id] || ''} placeholder="0"
+                  onFocus={() => !manual[m.id] && fillRest(m.id)}
+                  onChange={(e) => setManual((x) => ({ ...x, [m.id]: moneyInput(parseMoney(e.target.value)) }))}
+                  className="tabular w-32 rounded-lg bg-black/5 px-2.5 py-1.5 text-right text-black outline-none dark:bg-white/10 dark:text-white" />)}
+            />
+          )
+        })}
+      </List>
+      {split === 'manual' && amount > 0 && (
+        <div className={'mx-4 -mt-2 mb-2 flex items-center justify-end gap-1 text-[14px] font-medium ios:mx-8 '
+          + (diff === 0 ? 'text-primary' : 'text-red-500')}>
+          {diff === 0 ? <><CircleCheck className="h-4 w-4" />Khớp tổng tiền</> : diff > 0 ? `Còn thiếu ${fmt(diff)}` : `Dư ${fmt(-diff)}`}
+        </div>
+      )}
+
+      <List strongIos insetIos>
+        <ListInput label="Ghi chú" type="textarea" placeholder="Tuỳ chọn" value={note} media={<NotebookPen className={ic} />}
+          inputClassName="!h-20 resize-none" onChange={(e) => setNote(e.target.value)} />
+      </List>
+
+      <Block>
+        <Button large rounded disabled={busy} onClick={save}>{busy ? 'Đang lưu…' : 'Lưu khoản chi'}</Button>
+      </Block>
+    </Page>
   )
 }

@@ -1,7 +1,11 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import NumberFlow from '@number-flow/react'
+import { BlockTitle, Dialog, DialogButton, NavbarBackLink, Preloader, Sheet as KSheet, Tabbar, TabbarLink } from 'konsta/react'
+import { CircleAlert, CircleCheck, UserRound, UsersRound } from 'lucide-react'
 import { errMsg } from '../supabase'
 
+/* ---------------- Avatar ---------------- */
 const COLORS = ['#0f9d76', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#6366f1']
 function colorOf(s: string) {
   let h = 0
@@ -11,74 +15,157 @@ function colorOf(s: string) {
 export function Avatar({ name, url, size = 40, virtual }: { name: string; url?: string | null; size?: number; virtual?: boolean }) {
   const initials = name.trim().split(/\s+/).slice(-2).map((w) => w[0]?.toUpperCase()).join('') || '?'
   return (
-    <div className={'avatar' + (virtual ? ' virtual' : '')}
-      style={{ width: size, height: size, fontSize: size * 0.38, background: url ? undefined : colorOf(name) }}>
-      {url ? <img src={url} alt="" /> : initials}
+    <div
+      className={'flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white select-none'
+        + (virtual ? ' ring-2 ring-dashed ring-offset-2 ring-black/20 dark:ring-white/30 ring-offset-transparent opacity-90' : '')}
+      style={{ width: size, height: size, fontSize: size * 0.38, background: url ? undefined : `linear-gradient(135deg, ${colorOf(name)}, ${colorOf(name + '!')})` }}
+    >
+      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : initials}
     </div>
   )
 }
 
-export function Header({ title, back, right }: { title: ReactNode; back?: boolean | string; right?: ReactNode }) {
-  const nav = useNavigate()
+/* ---------------- Tiền (số chạy mượt) ---------------- */
+export function Money({ value, sign, className }: { value: number; sign?: boolean; className?: string }) {
   return (
-    <header className="topbar">
-      {back ? (
-        <button className="icon-btn" aria-label="Quay lại"
-          onClick={() => (typeof back === 'string' ? nav(back) : nav(-1))}>‹</button>
-      ) : <span className="icon-spacer" />}
-      <h1>{title}</h1>
-      {right ?? <span className="icon-spacer" />}
-    </header>
+    <NumberFlow
+      className={'tabular ' + (className || '')}
+      value={sign ? value : Math.abs(value)}
+      locales="vi-VN"
+      format={{ maximumFractionDigits: 0, signDisplay: sign ? 'exceptZero' : 'auto' }}
+      suffix="đ"
+    />
   )
 }
 
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode }) {
-  if (!open) return null
-  return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" />
-        {title && <h2 className="sheet-title">{title}</h2>}
-        {children}
-      </div>
-    </div>
-  )
-}
+/* ---------------- Trạng thái ---------------- */
+export const Loading = () => <div className="flex justify-center py-16"><Preloader /></div>
 
-export const Spinner = () => <div className="center pad"><div className="spinner" /></div>
-
-export function Empty({ icon = '🫙', text, children }: { icon?: string; text: string; children?: ReactNode }) {
+export function Empty({ icon, text, children }: { icon: ReactNode; text: string; children?: ReactNode }) {
   return (
-    <div className="empty">
-      <div className="empty-icon">{icon}</div>
-      <p>{text}</p>
+    <div className="fade-up flex flex-col items-center px-8 py-14 text-center">
+      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-primary/10 text-primary">{icon}</div>
+      <p className="text-[15px] opacity-60">{text}</p>
       {children}
     </div>
   )
 }
 
-/* ---------- Toast ---------- */
-type Toast = { id: number; text: string; kind: 'ok' | 'err' }
+export const SectionTitle = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
+  <BlockTitle className="!flex items-center justify-between">
+    <span>{children}</span>{right}
+  </BlockTitle>
+)
+
+export function Back({ to }: { to?: string }) {
+  const nav = useNavigate()
+  return <NavbarBackLink text="Quay lại" onClick={() => (to ? nav(to) : nav(-1))} />
+}
+
+/* ---------------- Bottom sheet ---------------- */
+export function Sheet({ opened, onClose, title, children }: { opened: boolean; onClose: () => void; title?: ReactNode; children: ReactNode }) {
+  // giữ nội dung lúc đang trượt xuống
+  const last = useRef<ReactNode>(children)
+  if (opened) last.current = children
+  return (
+    <KSheet opened={opened} onBackdropClick={onClose} className="pb-safe">
+      <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-black/15 dark:bg-white/20" />
+      <div className="max-h-[85vh] overflow-y-auto overscroll-contain pb-4">
+        {title && <div className="px-4 pt-3 pb-1 text-center text-[17px] font-semibold">{title}</div>}
+        {last.current}
+      </div>
+    </KSheet>
+  )
+}
+
+/* ---------------- Tabbar dưới đáy ---------------- */
+export function MainTabbar({ active }: { active: 'groups' | 'me' }) {
+  const nav = useNavigate()
+  return (
+    <Tabbar labels icons className="fixed bottom-0 left-0 z-30">
+      <TabbarLink active={active === 'groups'} onClick={() => nav('/')} icon={<UsersRound className="h-6 w-6" />} label="Nhóm" />
+      <TabbarLink active={active === 'me'} onClick={() => nav('/profile')} icon={<UserRound className="h-6 w-6" />} label="Tài khoản" />
+    </Tabbar>
+  )
+}
+
+/* ---------------- Toast ---------------- */
+type ToastItem = { id: number; text: string; kind: 'ok' | 'err' }
 const ToastCtx = createContext<(text: string, kind?: 'ok' | 'err') => void>(() => {})
+
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<Toast[]>([])
+  const [items, setItems] = useState<ToastItem[]>([])
   const push = useCallback((text: string, kind: 'ok' | 'err' = 'ok') => {
     const id = Date.now() + Math.random()
-    setItems((x) => [...x, { id, text, kind }])
-    setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), 3000)
+    setItems((x) => [...x.slice(-2), { id, text, kind }])
+    setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), kind === 'err' ? 4000 : 2600)
   }, [])
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="toasts">
-        {items.map((t) => <div key={t.id} className={'toast ' + t.kind}>{t.text}</div>)}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex flex-col items-center gap-2 px-4 pt-[calc(env(safe-area-inset-top)+10px)]">
+        {items.map((t) => (
+          <div key={t.id}
+            className="toast-in flex max-w-md items-center gap-2 rounded-full bg-white/85 px-4 py-2.5 text-[15px] font-medium shadow-lg shadow-black/10 ring-1 ring-black/5 backdrop-blur-xl dark:bg-neutral-800/85 dark:ring-white/10">
+            {t.kind === 'ok'
+              ? <CircleCheck className="h-5 w-5 shrink-0 text-primary" />
+              : <CircleAlert className="h-5 w-5 shrink-0 text-red-500" />}
+            <span>{t.text}</span>
+          </div>
+        ))}
       </div>
     </ToastCtx.Provider>
   )
 }
 export const useToast = () => useContext(ToastCtx)
 
-/** Chạy action async với trạng thái busy + toast lỗi */
+/* ---------------- Dialog xác nhận / nhập liệu ---------------- */
+interface DialogOpts { title: string; text?: string; ok?: string; danger?: boolean; input?: { placeholder?: string } }
+type DialogState = DialogOpts & { resolve: (v: string | null) => void }
+const DialogCtx = createContext<(o: DialogOpts) => Promise<string | null>>(async () => null)
+
+export function DialogProvider({ children }: { children: ReactNode }) {
+  const [st, setSt] = useState<DialogState | null>(null)
+  const [open, setOpen] = useState(false)
+  const [val, setVal] = useState('')
+  const ask = useCallback((o: DialogOpts) => new Promise<string | null>((resolve) => {
+    setVal(''); setSt({ ...o, resolve }); setOpen(true)
+  }), [])
+  const close = (v: string | null) => { st?.resolve(v); setOpen(false) }
+  return (
+    <DialogCtx.Provider value={ask}>
+      {children}
+      <Dialog
+        opened={open}
+        onBackdropClick={() => close(null)}
+        title={st?.title}
+        content={<>
+          {st?.text && <div>{st.text}</div>}
+          {st?.input && (
+            <input autoFocus value={val} onChange={(e) => setVal(e.target.value)} placeholder={st.input.placeholder}
+              className="mt-3 w-full rounded-xl bg-black/5 px-3 py-2.5 text-center text-black outline-none dark:bg-white/10 dark:text-white" />
+          )}
+        </>}
+        buttons={<>
+          <DialogButton onClick={() => close(null)}>Huỷ</DialogButton>
+          <DialogButton strong className={st?.danger ? '!text-red-500' : ''} onClick={() => close(st?.input ? val : 'ok')}>
+            {st?.ok || 'Đồng ý'}
+          </DialogButton>
+        </>}
+      />
+    </DialogCtx.Provider>
+  )
+}
+/** confirm → true/false; prompt → chuỗi hoặc null */
+export function useDialog() {
+  const ask = useContext(DialogCtx)
+  return {
+    confirm: async (o: Omit<DialogOpts, 'input'>) => (await ask(o)) !== null,
+    prompt: (o: DialogOpts) => ask({ ...o, input: o.input || {} }),
+  }
+}
+
+/* ---------------- Action async + toast lỗi ---------------- */
 export function useAction() {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
@@ -97,3 +184,4 @@ export function useAction() {
   }, [toast])
   return { busy, run }
 }
+

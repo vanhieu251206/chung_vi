@@ -20,6 +20,22 @@ export const Wrap = ({ children, className = '' }: { children: ReactNode; classN
   <div className={'mx-auto w-full max-w-3xl ' + className}>{children}</div>
 )
 
+/** Tiêu đề trang trên máy tính (thay large navbar của điện thoại, thẳng hàng với nội dung) */
+export const PageTitle = ({ title, right }: { title: ReactNode; right?: ReactNode }) => (
+  <div className="hidden items-end justify-between gap-4 px-4 pt-8 pb-6 md:flex">
+    <h1 className="text-[28px] leading-tight font-bold tracking-tight">{title}</h1>
+    {right}
+  </div>
+)
+
+/** Thẻ trắng nhóm nội dung — chỉ hiện khung trên máy tính, điện thoại giữ nguyên */
+export const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
+  <section className={'md:overflow-hidden md:rounded-2xl md:bg-white md:shadow-sm md:ring-1 md:ring-black/5 md:dark:bg-neutral-900 md:dark:ring-white/10 '
+    + 'md:[&>.k-block-title:first-child]:mt-5 ' + className}>
+    {children}
+  </section>
+)
+
 /* ---------------- Avatar ---------------- */
 const COLORS = ['#0f9d76', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#6366f1']
 function colorOf(s: string) {

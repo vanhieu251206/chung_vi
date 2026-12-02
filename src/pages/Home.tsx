@@ -5,7 +5,7 @@ import { Plus, Ticket, UsersRound } from 'lucide-react'
 import { useAuth } from '../auth'
 import { useMyGroups } from '../data'
 import { rpc } from '../supabase'
-import { Avatar, Empty, Loading, MainTabbar, Money, SectionTitle, Sheet, useAction, Wrap } from '../components/ui'
+import { Avatar, Empty, Loading, MainTabbar, Money, PageTitle, SectionTitle, Sheet, useAction, Wrap } from '../components/ui'
 
 export default function Home() {
   const { profile } = useAuth()
@@ -42,11 +42,12 @@ export default function Home() {
 
   return (
     <Page className="pb-24 md:pb-10">
-      <Navbar large transparent centerTitle title="Chung Ví"
+      <Navbar large transparent centerTitle title="Chung Ví" className="md:hidden"
         right={<button onClick={() => nav('/profile')} aria-label="Tài khoản" className="mr-2 md:hidden">
           <Avatar name={profile?.display_name || '?'} url={profile?.avatar_url} size={34} />
         </button>} />
       <Wrap>
+      <PageTitle title="Tổng quan" />
 
       <div className="hero fade-up mx-4 mt-2 rounded-3xl p-5 text-white">
         <div className="text-[15px] opacity-85">Xin chào {profile?.display_name || ''} 👋</div>

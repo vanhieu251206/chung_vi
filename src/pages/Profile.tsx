@@ -3,7 +3,7 @@ import { Block, BlockFooter, Button, List, ListInput, ListItem, Navbar, Page } f
 import { Camera, CreditCard, KeyRound, Landmark, LogOut, UserRound } from 'lucide-react'
 import { useAuth } from '../auth'
 import { supabase } from '../supabase'
-import { Avatar, MainTabbar, SectionTitle, useAction, useDialog, Wrap } from '../components/ui'
+import { Avatar, Card, MainTabbar, PageTitle, SectionTitle, useAction, useDialog, useMinWidth, Wrap } from '../components/ui'
 import { BANKS } from '../utils'
 
 const ic = 'h-5 w-5 opacity-50'
@@ -28,6 +28,7 @@ export default function ProfilePage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const { busy, run } = useAction()
   const dialog = useDialog()
+  const wide = useMinWidth(768)
   const uid = session!.user.id
 
   useEffect(() => {
@@ -72,57 +73,82 @@ export default function ProfilePage() {
     if (await dialog.confirm({ title: 'Đăng xuất?', ok: 'Đăng xuất', danger: true })) supabase.auth.signOut()
   }
 
+  const avatarBlock = (
+    <div className="flex flex-col items-center gap-1 pt-2 pb-4 md:pt-6">
+      <button onClick={() => fileRef.current?.click()} className="relative active:opacity-80" aria-label="Đổi ảnh">
+        <Avatar name={profile?.display_name || '?'} url={profile?.avatar_url} size={92} />
+        <span className="absolute right-0 bottom-0 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white ring-4 ring-[var(--k-bg,white)] dark:ring-black">
+          <Camera className="h-4 w-4" />
+        </span>
+      </button>
+      <input ref={fileRef} type="file" accept="image/*" hidden
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = '' }} />
+      <div className="mt-2 text-xl font-semibold">{profile?.display_name}</div>
+      <div className="max-w-full truncate px-4 text-[14px] opacity-50">{session?.user.email}</div>
+    </div>
+  )
+
   return (
     <Page className="pb-28 md:pb-10">
-      <Navbar large transparent centerTitle title="Tài khoản" />
-      <Wrap className="max-w-2xl">
+      <Navbar large transparent centerTitle title="Tài khoản" className="md:hidden" />
+      <Wrap className="max-w-5xl">
+      <PageTitle title="Tài khoản" />
 
-      <div className="flex flex-col items-center gap-1 pt-2 pb-4">
-        <button onClick={() => fileRef.current?.click()} className="relative active:opacity-80" aria-label="Đổi ảnh">
-          <Avatar name={profile?.display_name || '?'} url={profile?.avatar_url} size={92} />
-          <span className="absolute right-0 bottom-0 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white ring-4 ring-[var(--k-bg,white)] dark:ring-black">
-            <Camera className="h-4 w-4" />
-          </span>
-        </button>
-        <input ref={fileRef} type="file" accept="image/*" hidden
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = '' }} />
-        <div className="mt-2 text-xl font-semibold">{profile?.display_name}</div>
-        <div className="text-[14px] opacity-50">{session?.user.email}</div>
+      <div className="md:grid md:grid-cols-[260px_minmax(0,1fr)] md:items-start md:gap-6 md:px-4">
+        {/* Cột trái (máy tính): thẻ hồ sơ + đăng xuất */}
+        <Card className="md:sticky md:top-6 md:pb-4">
+          {avatarBlock}
+          <div className="hidden px-4 md:block">
+            <Button rounded outline className="!text-red-500" onClick={signOut}>
+              <LogOut className="mr-2 h-4 w-4" />Đăng xuất
+            </Button>
+          </div>
+        </Card>
+
+        <div className="md:space-y-6">
+          <Card>
+            <SectionTitle>Hồ sơ</SectionTitle>
+            <List strongIos insetIos className="md:!mt-10 md:!mb-4">
+              <ListInput outline={wide} label="Tên hiển thị" type="text" value={name} media={<UserRound className={ic} />}
+                onChange={(e) => setName(e.target.value)} />
+            </List>
+
+            <SectionTitle>Tài khoản nhận tiền</SectionTitle>
+            <BlockFooter className="!mt-7 !mb-2">Để bạn bè quét mã VietQR khi trả nợ cho bạn.</BlockFooter>
+            <List strongIos insetIos className="md:!mt-2 md:!mb-4">
+              <ListInput outline={wide} label="Ngân hàng" type="select" dropdown value={bin} media={<Landmark className={ic} />}
+                onChange={(e) => setBin(e.target.value)}>
+                <option value="">— Chọn ngân hàng —</option>
+                {BANKS.map((b) => <option key={b.bin} value={b.bin}>{b.name}</option>)}
+              </ListInput>
+              <ListInput outline={wide} label="Số tài khoản" type="text" inputMode="numeric" value={acc} media={<CreditCard className={ic} />}
+                onChange={(e) => setAcc(e.target.value)} />
+              <ListInput outline={wide} label="Tên chủ tài khoản" type="text" value={holder} placeholder="NGUYEN VAN A"
+                inputClassName="uppercase" media={<UserRound className={ic} />} onChange={(e) => setHolder(e.target.value)} />
+            </List>
+            <Block className="!-mt-2 md:!mt-0 md:!mb-5 md:flex md:justify-end">
+              <Button large={!wide} rounded inline={wide} className="md:px-8" disabled={busy} onClick={save}>Lưu hồ sơ</Button>
+            </Block>
+          </Card>
+
+          <Card>
+            <SectionTitle>Bảo mật</SectionTitle>
+            <List strongIos insetIos className="md:!mt-10 md:!mb-4">
+              <ListInput outline={wide} label="Mật khẩu mới" type="password" autoComplete="new-password" value={pw} placeholder="Tối thiểu 6 ký tự"
+                media={<KeyRound className={ic} />} onChange={(e) => setPw(e.target.value)} />
+            </List>
+            <Block className="!-mt-2 md:!mt-0 md:!mb-5 md:flex md:justify-end">
+              <Button large={!wide} rounded tonal inline={wide} className="md:px-8" disabled={busy || !pw} onClick={changePw}>Đổi mật khẩu</Button>
+            </Block>
+          </Card>
+        </div>
       </div>
 
-      <SectionTitle>Hồ sơ</SectionTitle>
-      <List strongIos insetIos>
-        <ListInput label="Tên hiển thị" type="text" value={name} media={<UserRound className={ic} />}
-          onChange={(e) => setName(e.target.value)} />
-      </List>
-
-      <SectionTitle>Tài khoản nhận tiền</SectionTitle>
-      <BlockFooter className="!mt-7 !mb-2">Để bạn bè quét mã VietQR khi trả nợ cho bạn.</BlockFooter>
-      <List strongIos insetIos>
-        <ListInput label="Ngân hàng" type="select" dropdown value={bin} media={<Landmark className={ic} />}
-          onChange={(e) => setBin(e.target.value)}>
-          <option value="">— Chọn ngân hàng —</option>
-          {BANKS.map((b) => <option key={b.bin} value={b.bin}>{b.name}</option>)}
-        </ListInput>
-        <ListInput label="Số tài khoản" type="text" inputMode="numeric" value={acc} media={<CreditCard className={ic} />}
-          onChange={(e) => setAcc(e.target.value)} />
-        <ListInput label="Tên chủ tài khoản" type="text" value={holder} placeholder="NGUYEN VAN A"
-          inputClassName="uppercase" media={<UserRound className={ic} />} onChange={(e) => setHolder(e.target.value)} />
-      </List>
-      <Block className="!-mt-2"><Button large rounded disabled={busy} onClick={save}>Lưu hồ sơ</Button></Block>
-
-      <SectionTitle>Bảo mật</SectionTitle>
-      <List strongIos insetIos>
-        <ListInput label="Mật khẩu mới" type="password" autoComplete="new-password" value={pw} placeholder="Tối thiểu 6 ký tự"
-          media={<KeyRound className={ic} />} onChange={(e) => setPw(e.target.value)} />
-      </List>
-      <Block className="!-mt-2"><Button large rounded tonal disabled={busy || !pw} onClick={changePw}>Đổi mật khẩu</Button></Block>
-
-      <List strongIos insetIos>
+      <List strongIos insetIos className="md:hidden">
         <ListItem link chevronIos={false} title={<span className="text-red-500">Đăng xuất</span>}
           media={<LogOut className="h-5 w-5 text-red-500" />} onClick={signOut} />
       </List>
-      <p className="text-center text-[12px] opacity-40">Chung Ví · PWA</p>
+      <p className="text-center text-[12px] opacity-40 md:mt-8">Chung Ví · PWA</p>
       </Wrap>
 
       <MainTabbar active="me" />

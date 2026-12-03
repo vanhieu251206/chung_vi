@@ -65,7 +65,7 @@ export function AvatarCropper({ file, onCancel, onDone }: { file: File; onCancel
       <div className="mx-auto flex w-full max-w-md items-center gap-3 px-6 pt-4 pb-2">
         <button onClick={() => step(-0.2)} aria-label="Thu nhỏ" className="rounded-full p-2 hover:bg-white/10"><Minus className="h-5 w-5" /></button>
         <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => setZoom(+e.target.value)}
-          aria-label="Phóng to" className="flex-1 accent-[#0f9d76]" />
+          aria-label="Mức thu phóng" className="flex-1 accent-[#0f9d76]" />
         <button onClick={() => step(0.2)} aria-label="Phóng to" className="rounded-full p-2 hover:bg-white/10"><Plus className="h-5 w-5" /></button>
       </div>
       <p className="pb-[calc(env(safe-area-inset-bottom)+14px)] text-center text-[13px] opacity-50">Kéo để di chuyển · chụm hai ngón để phóng to</p>

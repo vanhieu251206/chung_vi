@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Block, Button, List, ListInput, Page } from 'konsta/react'
+import { Block, Button, List, Page } from 'konsta/react'
 import { ClipboardCheck, Eye, EyeOff, HandCoins, Inbox, QrCode, ReceiptText, UsersRound } from 'lucide-react'
 import { useAuth } from '../auth'
 import { useMyGroups } from '../data'
@@ -9,7 +9,7 @@ import { HIDE_KEY } from '../utils'
 import { ActivityRow } from '../components/activity'
 import { GroupRow, Panel } from '../components/rows'
 import { MainTabbar } from '../components/Tabbar'
-import { Avatar, Empty, Loading, Money, PageTitle, Sheet, useAction, useMinWidth, useToast, Wrap } from '../components/ui'
+import { ListInput, Avatar, Empty, Loading, Money, PageTitle, Sheet, useAction, useMinWidth, useToast, Wrap } from '../components/ui'
 
 type SheetKind = 'create' | 'join' | 'pickExpense'
 
@@ -59,7 +59,8 @@ export default function Home() {
 
   // 0 nhóm → báo; 1 nhóm → đi thẳng; nhiều nhóm → chọn
   const quickExpense = () => {
-    if (!list?.length) return toast('Tạo hoặc tham gia một nhóm trước', 'err')
+    if (!list) return toast('Đang tải danh sách nhóm, thử lại sau giây lát')
+    if (!list.length) return toast('Tạo hoặc tham gia một nhóm trước', 'err')
     if (list.length === 1) return nav(`/g/${list[0].group.id}/expense/new`)
     setSheet('pickExpense')
   }
@@ -165,7 +166,7 @@ export default function Home() {
       <Sheet opened={sheet === 'join'} onClose={() => setSheet(null)} title="Tham gia nhóm">
         <form onSubmit={(e) => { e.preventDefault(); join() }}>
           <Block>
-            <input maxLength={12} value={code} placeholder="MÃ MỜI" autoCapitalize="characters"
+            <input aria-label="Mã mời" maxLength={12} value={code} placeholder="MÃ MỜI" autoCapitalize="characters"
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               className="w-full rounded-2xl bg-black/5 px-4 py-4 text-center font-mono !text-2xl font-bold tracking-[0.25em] outline-none dark:bg-white/10" />
           </Block>

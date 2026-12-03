@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Block, Button, Chip, List, ListInput, ListItem, Navbar, Page } from 'konsta/react'
+import { Block, Button, Chip, List, ListItem, Navbar, Page } from 'konsta/react'
 import {
   ArrowRight, ChevronLeft, ClipboardCheck, Clock, Copy, DoorOpen, HandCoins, Inbox, Pencil, Plus, ReceiptText,
   Share2, Sparkles, Trash2, UserPlus,
@@ -9,7 +9,7 @@ import { useGroupData, useGroupView, type GroupData } from '../data'
 import { useAuth } from '../auth'
 import { trackEvent } from '../analytics'
 import { rpc } from '../supabase'
-import { Avatar, Back, Empty, Loading, Money, SectionTitle, Sheet, useAction, useDialog, useMinWidth, useToast, Wrap } from '../components/ui'
+import { ListInput, Avatar, Back, Empty, Loading, Money, SectionTitle, Sheet, useAction, useDialog, useMinWidth, useToast, Wrap } from '../components/ui'
 import { Row, Signed, Sub } from '../components/rows'
 import { fmt, fmtDate, inviteLink, remain, timeAgo } from '../utils'
 import { ActivityRow } from '../components/activity'

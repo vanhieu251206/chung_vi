@@ -7,7 +7,9 @@ export function parseMoney(s: string): number {
   const t = s.trim().toLowerCase().replace(/\s/g, '')
   if (!t) return 0
   const k = t.endsWith('k')
-  const n = Number(t.replace(/k$/, '').replace(/[.,]/g, ''))
+  const body = t.replace(/k$/, '')
+  // "1,5k" / "2.25k" → số thập phân; còn lại "." "," là dấu phân cách nghìn ("1.500.000")
+  const n = k && /^\d+[.,]\d{1,2}$/.test(body) ? Number(body.replace(',', '.')) : Number(body.replace(/[.,]/g, ''))
   if (!Number.isFinite(n)) return 0
   return Math.round(k ? n * 1000 : n)
 }

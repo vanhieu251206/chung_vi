@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { Page } from 'konsta/react'
 import { ChevronLeft, RefreshCw, Search, ShieldAlert, Smartphone } from 'lucide-react'
 import { supabase } from '../supabase'
 import { Panel } from '../components/rows'
-import { Avatar, Empty, Loading, MobileTitle, PageTitle, Wrap } from '../components/ui'
+import { Avatar, Empty, Loading, MobileTitle, PageTitle, useGoBack, Wrap } from '../components/ui'
 import { fmt, fmtDate, timeAgo } from '../utils'
 
 /* ---------------- Kiểu dữ liệu trả về từ RPC ---------------- */
@@ -41,7 +40,7 @@ export default function AdminPage() {
   const [err, setErr] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [withTest, setWithTest] = useState(false)
-  const nav = useNavigate()
+  const back = useGoBack()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -70,7 +69,7 @@ export default function AdminPage() {
   return (
     <Page className="pb-16">
       <MobileTitle right={refresh} title={<span className="flex items-center gap-2">
-        <button onClick={() => nav(-1)} aria-label="Quay lại" className="-ml-2 rounded-full p-1 active:bg-black/5"><ChevronLeft className="h-7 w-7" /></button>Quản trị</span>} />
+        <button onClick={back} aria-label="Quay lại" className="-ml-2 rounded-full p-1 active:bg-black/5"><ChevronLeft className="h-7 w-7" /></button>Quản trị</span>} />
       <Wrap className="xl:max-w-6xl">
         <PageTitle title="Quản trị" right={refresh} />
         {err && <Empty icon={<ShieldAlert className="h-8 w-8" />} text={err} />}
@@ -339,7 +338,7 @@ function ListShell({ title, q, setQ, page, setPage, total, children }:
       <div className="px-3 pb-2">
         <label className="flex items-center gap-2 rounded-xl bg-black/5 px-3 py-2 dark:bg-white/10">
           <Search className="h-4 w-4 opacity-50" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm…" className="min-w-0 flex-1 bg-transparent !text-[15px] outline-none" />
+          <input aria-label="Tìm kiếm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm…" className="min-w-0 flex-1 bg-transparent !text-[15px] outline-none" />
         </label>
       </div>
       {children}

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { Block, Button, Checkbox, Chip, List, ListInput, ListItem, Navbar, Page, Segmented, SegmentedButton } from 'konsta/react'
+import { useParams } from 'react-router-dom'
+import { Block, Button, Checkbox, Chip, List, ListItem, Navbar, Page, Segmented, SegmentedButton } from 'konsta/react'
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, Clock, Landmark, ReceiptText } from 'lucide-react'
 import { useGroupData, useGroupView, type GroupData } from '../data'
 import { rpc } from '../supabase'
-import { Avatar, Back, Loading, Money, Sheet, useAction, Wrap } from '../components/ui'
+import { ListInput, Avatar, Back, Loading, Money, Sheet, useAction, useGoBack, Wrap } from '../components/ui'
 import { Row, Sub } from '../components/rows'
 import { bankName, fmt, fmtDate, moneyInput, parseMoney, remain, timeAgo, vietQrUrl } from '../utils'
 import type { Debt, Member } from '../types'
@@ -22,7 +22,7 @@ export default function PairPage() {
   const v = useGroupView(data)
   const { busy, run } = useAction()
   const [payDir, setPayDir] = useState<'out' | 'in' | null>(null)
-  const nav = useNavigate()
+  const back = useGoBack(`/g/${gid}`)
 
   if (!data || !v) return <Page><Navbar title="" left={<Back />} /><Loading /></Page>
   const other = v.byId[mid!]
@@ -61,7 +61,7 @@ export default function PairPage() {
         {/* ---- Vùng mint: thẻ tóm tắt ở giữa + nút hành động ---- */}
         <section className="bg-[#d4ece1] px-4 pb-10 md:mx-4 md:mt-6 md:rounded-3xl md:p-5 dark:bg-[#0e2a22]">
           <header className="flex items-center gap-3 pb-3 max-md:pt-[calc(env(safe-area-inset-top)+12px)]">
-            <button onClick={() => nav(-1)} aria-label="Quay lại"
+            <button onClick={back} aria-label="Quay lại"
               className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/70 active:bg-white dark:bg-white/10">
               <ChevronLeft className="h-6 w-6" />
             </button>
@@ -230,7 +230,7 @@ function PaySheet({ data, me, other, dir, debts, onClose, onDone }: {
       )}
       {mode === 'custom' && (
         <div className="px-4 pt-2 text-center">
-          <input inputMode="numeric" placeholder="0" autoFocus value={custom}
+          <input aria-label="Số tiền trả" inputMode="numeric" placeholder="0" autoFocus value={custom}
             onChange={(e) => setCustom(moneyInput(parseMoney(e.target.value)))}
             className="tabular w-full rounded-2xl bg-black/5 py-3 text-center !text-[30px] font-bold text-primary outline-none dark:bg-white/10" />
           <div className="mt-1 text-[13px] opacity-50">Tối đa {fmt(total)} · trừ vào các khoản cũ nhất trước</div>

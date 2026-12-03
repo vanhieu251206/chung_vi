@@ -17,7 +17,8 @@ export function MainTabbar({ active }: { active: TabKey }) {
 
   const go = (path: string, state?: unknown) => { setMenu(null); nav(path, { state }) }
   const addExpense = () => {
-    if (!list?.length) { setMenu(null); return toast('Tạo hoặc tham gia một nhóm trước', 'err') }
+    if (!list) return toast('Đang tải danh sách nhóm, thử lại sau giây lát')
+    if (!list.length) { setMenu(null); return toast('Tạo hoặc tham gia một nhóm trước', 'err') }
     if (list.length === 1) return go(`/g/${list[0].group.id}/expense/new`)
     setMenu('pick')
   }

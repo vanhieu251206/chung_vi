@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import NumberFlow from '@number-flow/react'
-import { BlockTitle, Dialog, DialogButton, NavbarBackLink, Preloader, Sheet as KSheet } from 'konsta/react'
+import { BlockTitle, Dialog, DialogButton, ListInput as KListInput, NavbarBackLink, Preloader, Sheet as KSheet } from 'konsta/react'
 import { CircleAlert, CircleCheck, X } from 'lucide-react'
 import { errMsg } from '../supabase'
 
@@ -95,9 +95,33 @@ export const SectionTitle = ({ children, right }: { children: ReactNode; right?:
   </BlockTitle>
 )
 
+/** ListInput của Konsta hiển thị nhãn bằng <div> → input không có tên cho screen reader / getByLabel.
+ *  Bọc lại: gán id cho input rồi đặt aria-label = nhãn (hoặc placeholder nếu không có nhãn). */
+export function ListInput(props: ComponentProps<typeof KListInput>) {
+  const id = useId()
+  const name = typeof props.label === 'string' ? props.label : props.placeholder
+  useLayoutEffect(() => {
+    const el = document.getElementById(props.inputId ?? id)
+    if (el && name) el.setAttribute('aria-label', String(name))
+  }, [id, props.inputId, name, props.type])
+  return <KListInput {...props} inputId={props.inputId ?? id} />
+}
+
+/** Quay lại trang trước trong app; nếu trang được mở thẳng (link, reload, PWA mở lại)
+ *  thì không có lịch sử → về `fallback` thay vì thoát app / về trang lạ. */
+export function useGoBack(fallback = '/') {
+  const nav = useNavigate()
+  return useCallback(() => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (idx > 0) nav(-1)
+    else nav(fallback, { replace: true })
+  }, [nav, fallback])
+}
+
 export function Back({ to }: { to?: string }) {
   const nav = useNavigate()
-  return <NavbarBackLink text="Quay lại" onClick={() => (to ? nav(to) : nav(-1))} />
+  const back = useGoBack()
+  return <NavbarBackLink text="Quay lại" onClick={() => (to ? nav(to) : back())} />
 }
 
 /* ---------------- Bottom sheet (điện thoại) / hộp thoại giữa (máy tính) ---------------- */
@@ -118,7 +142,7 @@ export function Sheet({ opened, onClose, title, children }: { opened: boolean; o
     <>
       <div onClick={onClose} className={'fixed inset-0 z-40 bg-black/40 transition-opacity duration-200 '
         + (opened ? 'opacity-100' : 'pointer-events-none opacity-0')} />
-      <div role="dialog" aria-modal="true" className={'fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-[#f2f2f7] shadow-2xl transition duration-200 dark:bg-neutral-900 '
+      <div role="dialog" aria-modal="true" inert={!opened} className={'fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-3xl bg-[#f2f2f7] shadow-2xl transition duration-200 dark:bg-neutral-900 '
         + (opened ? '-translate-y-1/2 scale-100 opacity-100' : 'pointer-events-none -translate-y-[46%] scale-95 opacity-0')}>
         <div className="flex items-center gap-2 px-5 pt-4 pb-1">
           <div className="flex-1 text-[17px] font-semibold">{title}</div>
@@ -134,7 +158,7 @@ export function Sheet({ opened, onClose, title, children }: { opened: boolean; o
   return (
     <KSheet opened={opened} onBackdropClick={onClose} className="pb-safe">
       <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-black/15 dark:bg-white/20" />
-      <div className="max-h-[85vh] overflow-y-auto overscroll-contain pb-4">
+      <div inert={!opened} className="max-h-[85vh] overflow-y-auto overscroll-contain pb-4">
         {title && <div className="px-4 pt-3 pb-1 text-center text-[17px] font-semibold">{title}</div>}
         {last.current}
       </div>
@@ -195,7 +219,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         content={<>
           {st?.text && <div>{st.text}</div>}
           {st?.input && (
-            <input autoFocus value={val} onChange={(e) => setVal(e.target.value)} placeholder={st.input.placeholder}
+            <input autoFocus aria-label={typeof st.title === 'string' ? st.title : st.input.placeholder} value={val} onChange={(e) => setVal(e.target.value)} placeholder={st.input.placeholder}
               className="mt-3 w-full rounded-xl bg-black/5 px-3 py-2.5 text-center text-black outline-none dark:bg-white/10 dark:text-white" />
           )}
         </>}

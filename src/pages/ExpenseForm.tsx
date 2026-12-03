@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { Block, Button, Checkbox, List, ListInput, ListItem, Navbar, Page, Segmented, SegmentedButton } from 'konsta/react'
+import { useParams } from 'react-router-dom'
+import { Block, Button, Checkbox, List, ListItem, Navbar, Page, Segmented, SegmentedButton } from 'konsta/react'
 import { CalendarDays, ChevronLeft, CircleCheck, NotebookPen, Tag, Wallet } from 'lucide-react'
 import { useGroupData, useGroupView } from '../data'
 import { rpc } from '../supabase'
-import { Avatar, Back, Loading, SectionTitle, useAction, Wrap } from '../components/ui'
+import { ListInput, Avatar, Back, Loading, SectionTitle, useAction, useGoBack, Wrap } from '../components/ui'
 import { fmt, moneyInput, parseMoney, splitEqual, todayISO } from '../utils'
 
 const ic = 'h-5 w-5 opacity-50'
@@ -13,8 +13,8 @@ export default function ExpenseForm() {
   const { gid, eid } = useParams()
   const { data } = useGroupData(gid)
   const v = useGroupView(data)
-  const nav = useNavigate()
   const { busy, run } = useAction()
+  const back = useGoBack(`/g/${gid}`)
 
   const [title, setTitle] = useState('')
   const [amountStr, setAmountStr] = useState('')
@@ -73,7 +73,7 @@ export default function ExpenseForm() {
       p_split_type: split, p_note: note, p_date: date,
       p_shares: parts.map((id) => ({ member_id: id, share: shares[id] || 0 })),
     })
-    nav(-1)
+    back()
   }, eid ? 'Đã lưu' : 'Đã thêm khoản chi')
 
   const pageTitle = eid ? 'Sửa khoản chi' : 'Thêm khoản chi'
@@ -85,7 +85,7 @@ export default function ExpenseForm() {
       {/* Vùng mint: tiêu đề + ô số tiền lớn (kiểu app chuyển tiền) */}
       <section className="bg-[#d4ece1] px-4 pb-10 md:mx-4 md:mt-6 md:rounded-3xl md:p-5 dark:bg-[#0e2a22]">
         <header className="flex items-center gap-3 pb-3 max-md:pt-[calc(env(safe-area-inset-top)+12px)]">
-          <button onClick={() => nav(-1)} aria-label="Quay lại"
+          <button onClick={back} aria-label="Quay lại"
             className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/70 active:bg-white dark:bg-white/10">
             <ChevronLeft className="h-6 w-6" />
           </button>
@@ -94,7 +94,7 @@ export default function ExpenseForm() {
         </header>
         <div className="rounded-3xl bg-white px-4 pt-5 pb-4 text-center shadow-[0_8px_24px_-10px_rgba(15,92,70,.25)] dark:bg-neutral-900 dark:shadow-none">
           <div className="text-[13px] opacity-55">Số tiền · {data.group.name}</div>
-          <input inputMode="numeric" placeholder="0" value={amountStr} autoFocus={!eid}
+          <input aria-label="Số tiền" inputMode="numeric" placeholder="0" value={amountStr} autoFocus={!eid}
             onChange={(e) => setAmountStr(moneyInput(parseMoney(e.target.value)))}
             className="tabular w-full bg-transparent text-center !text-[42px] font-bold tracking-tight text-primary outline-none placeholder:text-black/20 dark:placeholder:text-white/20" />
           <div className="text-[12px] opacity-45">mẹo: gõ 150k = 150.000đ</div>
@@ -131,15 +131,16 @@ export default function ExpenseForm() {
         {active.map((m) => {
           const on = parts.includes(m.id)
           return (
-            <ListItem key={m.id}
+            // label: bấm bất kỳ đâu trên dòng (tên, avatar, số tiền) đều bật/tắt; bấm vào ô nhập thì không
+            <ListItem key={m.id} label
               media={<div className="flex items-center gap-3">
                 <Checkbox component="div" checked={on} onChange={() => toggle(m.id)} />
                 <Avatar name={m.display_name} url={v.avatarOf(m)} size={32} virtual={!m.user_id} />
               </div>}
-              title={<span onClick={() => toggle(m.id)} className={on ? '' : 'opacity-45'}>{m.display_name}</span>}
+              title={<span className={on ? '' : 'opacity-45'}>{m.display_name}</span>}
               after={on && (split === 'equal'
                 ? <span className="tabular font-semibold text-black dark:text-white">{fmt(shares[m.id] || 0)}</span>
-                : <input inputMode="numeric" value={manual[m.id] || ''} placeholder="0"
+                : <input aria-label={`Phần của ${m.display_name}`} inputMode="numeric" value={manual[m.id] || ''} placeholder="0"
                   onFocus={() => !manual[m.id] && fillRest(m.id)}
                   onChange={(e) => setManual((x) => ({ ...x, [m.id]: moneyInput(parseMoney(e.target.value)) }))}
                   className="tabular w-32 rounded-lg bg-black/5 px-2.5 py-1.5 text-right text-black outline-none dark:bg-white/10 dark:text-white" />)}

@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Block, Button, List, ListInput, Page } from 'konsta/react'
+import { Block, Button, List, Page } from 'konsta/react'
 import { KeyRound, Mail, ShieldCheck, UserRound } from 'lucide-react'
 import { errMsg, inAppBrowser, signInWithGoogle, supabase, takeOAuthError } from '../supabase'
-import { useAction, useDialog, useToast } from '../components/ui'
+import { ListInput, useAction, useDialog, useToast } from '../components/ui'
 
 const GoogleLogo = () => (
   <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden>

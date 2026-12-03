@@ -3,3 +3,8 @@ dist
 dev-dist
 .env
 .env.local
+
+# Playwright
+test-results/
+playwright-report/
+playwright/.auth/

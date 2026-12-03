@@ -53,7 +53,7 @@ export default function JoinPage() {
       </MintTop>
 
       {pv && (
-        <WhiteSheet className="px-2">
+        <WhiteSheet className="px-2 pt-3 pb-2">
           {pv.virtual_members.length > 0 && <>
             <Sub>Bạn có phải là một trong số này?</Sub>
             <p className="px-3 pb-1 text-[13px] opacity-50">Chọn nếu ai đó đã thêm bạn dưới dạng thành viên ảo, để nhận lại các khoản chi / nợ cũ.</p>

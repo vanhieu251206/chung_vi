@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Block, Button, Checkbox, List, ListItem, Navbar, Page, Segmented, SegmentedButton } from 'konsta/react'
-import { CalendarDays, ChevronLeft, CircleCheck, NotebookPen, Tag, Wallet } from 'lucide-react'
+import { Block, Button, Checkbox, List, ListItem, Page, Segmented, SegmentedButton } from 'konsta/react'
+import { CalendarDays, CircleCheck, NotebookPen, Tag, Wallet } from 'lucide-react'
 import { useGroupData, useGroupView } from '../data'
 import { rpc } from '../supabase'
-import { ListInput, Avatar, Back, Loading, SectionTitle, useAction, useGoBack, Wrap } from '../components/ui'
+import { ListInput, Avatar, SectionTitle, useAction, useGoBack, Wrap } from '../components/ui'
+import { MintStatus, MintTop, WhiteCard, WhiteSheet } from '../components/rows'
 import { fmt, moneyInput, parseMoney, splitEqual, todayISO } from '../utils'
 
 const ic = 'h-5 w-5 opacity-50'
@@ -77,31 +78,24 @@ export default function ExpenseForm() {
   }, eid ? 'Đã lưu' : 'Đã thêm khoản chi')
 
   const pageTitle = eid ? 'Sửa khoản chi' : 'Thêm khoản chi'
-  if (!data || !v || !ready) return <Page><Navbar title={pageTitle} left={<Back />} /><Loading /></Page>
+  if (!data || !v || !ready) return <MintStatus title={pageTitle} onBack={back} />
 
   return (
     <Page className="pb-10 max-md:!bg-white max-md:dark:!bg-neutral-950">
       <Wrap className="max-w-2xl">
       {/* Vùng mint: tiêu đề + ô số tiền lớn (kiểu app chuyển tiền) */}
-      <section className="bg-[#d4ece1] px-4 pb-10 md:mx-4 md:mt-6 md:rounded-3xl md:p-5 dark:bg-[#0e2a22]">
-        <header className="flex items-center gap-3 pb-3 max-md:pt-[calc(env(safe-area-inset-top)+12px)]">
-          <button onClick={back} aria-label="Quay lại"
-            className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/70 active:bg-white dark:bg-white/10">
-            <ChevronLeft className="h-6 w-6" />
-          </button>
-          <div className="min-w-0 flex-1 truncate text-[17px] font-semibold">{pageTitle}</div>
-          <button disabled={busy} onClick={save} className="rounded-full bg-white/70 px-4 py-2 text-[15px] font-semibold text-primary active:bg-white disabled:opacity-50 dark:bg-white/10">Lưu</button>
-        </header>
-        <div className="rounded-3xl bg-white px-4 pt-5 pb-4 text-center shadow-[0_8px_24px_-10px_rgba(15,92,70,.25)] dark:bg-neutral-900 dark:shadow-none">
+      <MintTop title={pageTitle} onBack={back}
+        right={<button disabled={busy} onClick={save} className="rounded-full bg-white/70 px-4 py-2 text-[15px] font-semibold text-primary active:bg-white disabled:opacity-50 dark:bg-white/10">Lưu</button>}>
+        <WhiteCard className="px-4 pt-5 pb-4 text-center">
           <div className="text-[13px] opacity-55">Số tiền · {data.group.name}</div>
           <input aria-label="Số tiền" inputMode="numeric" placeholder="0" value={amountStr} autoFocus={!eid}
             onChange={(e) => setAmountStr(moneyInput(parseMoney(e.target.value)))}
             className="tabular w-full bg-transparent text-center !text-[42px] font-bold tracking-tight text-primary outline-none placeholder:text-black/20 dark:placeholder:text-white/20" />
           <div className="text-[12px] opacity-45">mẹo: gõ 150k = 150.000đ</div>
-        </div>
-      </section>
+        </WhiteCard>
+      </MintTop>
 
-      <section className="relative -mt-6 rounded-t-[28px] bg-white pt-2 pb-2 md:mx-4 md:mt-4 md:rounded-3xl md:shadow-sm md:ring-1 md:ring-black/5 dark:bg-neutral-950 md:dark:bg-neutral-900 md:dark:ring-white/10">
+      <WhiteSheet className="pt-2 pb-2">
       <List strongIos insetIos className="!mt-3">
         <ListInput outline label="Nội dung" type="text" placeholder="VD: Ăn lẩu, tiền điện…" value={title}
           media={<Tag className={ic} />} onChange={(e) => setTitle(e.target.value)} />
@@ -163,7 +157,7 @@ export default function ExpenseForm() {
       <Block>
         <Button large rounded disabled={busy} onClick={save}>{busy ? 'Đang lưu…' : 'Lưu khoản chi'}</Button>
       </Block>
-      </section>
+      </WhiteSheet>
       </Wrap>
     </Page>
   )

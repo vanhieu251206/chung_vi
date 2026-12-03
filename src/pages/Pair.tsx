@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Block, Button, Checkbox, Chip, List, ListItem, Navbar, Page, Segmented, SegmentedButton } from 'konsta/react'
-import { ArrowDownLeft, ArrowUpRight, ChevronLeft, Clock, Landmark, ReceiptText } from 'lucide-react'
+import { Block, Button, Checkbox, Chip, List, ListItem, Page, Segmented, SegmentedButton } from 'konsta/react'
+import { ArrowDownLeft, ArrowUpRight, Clock, Landmark, ReceiptText } from 'lucide-react'
 import { useGroupData, useGroupView, type GroupData } from '../data'
 import { rpc } from '../supabase'
-import { ListInput, Avatar, Back, Loading, Money, Sheet, useAction, useGoBack, Wrap } from '../components/ui'
-import { Row, Sub } from '../components/rows'
+import { ListInput, Avatar, Money, Sheet, useAction, useGoBack, Wrap } from '../components/ui'
+import { MintStatus, MintTop, Row, Sub, WhiteCard, WhiteSheet } from '../components/rows'
 import { bankName, fmt, fmtDate, moneyInput, parseMoney, remain, timeAgo, vietQrUrl } from '../utils'
 import type { Debt, Member } from '../types'
 
@@ -24,11 +24,11 @@ export default function PairPage() {
   const [payDir, setPayDir] = useState<'out' | 'in' | null>(null)
   const back = useGoBack(`/g/${gid}`)
 
-  if (!data || !v) return <Page><Navbar title="" left={<Back />} /><Loading /></Page>
+  if (!data || !v) return <MintStatus onBack={back} />
   const other = v.byId[mid!]
   const me = v.me
   if (!other || !me) return (
-    <Page><Navbar title="Công nợ" left={<Back />} /><Block className="text-center opacity-60">Không tìm thấy thành viên.</Block></Page>
+    <MintStatus title="Công nợ" onBack={back}><p className="py-4 text-center opacity-60">Không tìm thấy thành viên.</p></MintStatus>
   )
 
   const exTitle = (eid: string) => data.expenses.find((e) => e.id === eid)
@@ -59,16 +59,8 @@ export default function PairPage() {
     <Page className="pb-10 max-md:!bg-white max-md:dark:!bg-neutral-950">
       <Wrap className="max-w-2xl">
         {/* ---- Vùng mint: thẻ tóm tắt ở giữa + nút hành động ---- */}
-        <section className="bg-[#d4ece1] px-4 pb-10 md:mx-4 md:mt-6 md:rounded-3xl md:p-5 dark:bg-[#0e2a22]">
-          <header className="flex items-center gap-3 pb-3 max-md:pt-[calc(env(safe-area-inset-top)+12px)]">
-            <button onClick={back} aria-label="Quay lại"
-              className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/70 active:bg-white dark:bg-white/10">
-              <ChevronLeft className="h-6 w-6" />
-            </button>
-            <div className="min-w-0 flex-1 truncate text-[17px] font-semibold">Công nợ với {other.display_name}</div>
-          </header>
-
-          <div className="fade-up flex flex-col items-center rounded-3xl bg-white px-5 pt-6 pb-5 text-center shadow-[0_8px_24px_-10px_rgba(15,92,70,.25)] dark:bg-neutral-900 dark:shadow-none">
+        <MintTop title={`Công nợ với ${other.display_name}`} onBack={back}>
+          <WhiteCard className="flex flex-col items-center px-5 pt-6 pb-5 text-center">
             <Avatar name={other.display_name} url={v.avatarOf(other)} size={72} virtual={!other.user_id} />
             <div className="mt-3 text-[15px] opacity-60">
               {net === 0 ? 'Hai bên không còn nợ nhau' : net > 0 ? `${other.display_name} còn nợ bạn` : `Bạn còn nợ ${other.display_name}`}
@@ -101,11 +93,11 @@ export default function PairPage() {
                 </Button>
               )}
             </div>
-          </div>
-        </section>
+          </WhiteCard>
+        </MintTop>
 
         {/* ---- Tấm trắng: yêu cầu chờ, chi tiết khoản, lịch sử ---- */}
-        <section className="relative -mt-6 rounded-t-[28px] bg-white px-2 pt-4 pb-4 md:mx-4 md:mt-4 md:rounded-3xl md:p-2 md:shadow-sm md:ring-1 md:ring-black/5 dark:bg-neutral-950 md:dark:bg-neutral-900 md:dark:ring-white/10">
+        <WhiteSheet className="px-2 pt-4 pb-4 md:p-2">
           {pending.map((p) => {
             const mine = p.from_member_id === me.id
             return (
@@ -162,7 +154,7 @@ export default function PairPage() {
           </>}
           {net === 0 && !pending.length && !history.length &&
             <p className="py-6 text-center text-[14px] opacity-50">Chưa có khoản nào giữa hai bạn.</p>}
-        </section>
+        </WhiteSheet>
 
         {payDir && (
           <PaySheet key={payDir} data={data} me={me} other={other} dir={payDir}

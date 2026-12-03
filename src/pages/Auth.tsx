@@ -3,6 +3,7 @@ import { Block, Button, List, Page } from 'konsta/react'
 import { KeyRound, Mail, ShieldCheck, UserRound } from 'lucide-react'
 import { errMsg, inAppBrowser, signInWithGoogle, supabase, takeOAuthError } from '../supabase'
 import { ListInput, useAction, useDialog, useToast } from '../components/ui'
+import { MINT_BG } from '../components/rows'
 
 const GoogleLogo = () => (
   <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden>
@@ -107,7 +108,7 @@ export default function AuthPage() {
   return (
     <Page className="!bg-white dark:!bg-neutral-950">
       {/* Vùng mint với logo, form nằm trên tấm trắng bo góc */}
-      <div className="flex flex-col items-center bg-[#d4ece1] px-6 pt-[calc(env(safe-area-inset-top)+48px)] pb-14 dark:bg-[#0e2a22]">
+      <div className={`flex flex-col items-center ${MINT_BG} px-6 pt-[calc(env(safe-area-inset-top)+48px)] pb-14`}>
         <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt=""
           className="h-20 w-20 rounded-[22px] shadow-xl shadow-primary/30" />
         <h1 className="mt-4 text-3xl font-bold tracking-tight">Chung Ví</h1>
@@ -155,6 +156,9 @@ export default function AuthPage() {
           {mode !== 'login' && <Button clear type="button" onClick={() => setMode('login')}>Quay lại đăng nhập</Button>}
         </Block>
       </form>
+      <p className="mx-auto max-w-md px-8 pt-2 pb-[calc(env(safe-area-inset-bottom)+24px)] text-center text-[12px] opacity-50">
+        Khi tiếp tục, bạn đồng ý với <a href="#/privacy" className="font-medium text-primary underline">Chính sách quyền riêng tư</a> của Chung Ví.
+      </p>
     </Page>
   )
 }

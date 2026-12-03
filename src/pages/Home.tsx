@@ -7,11 +7,12 @@ import { useMyGroups } from '../data'
 import { rpc } from '../supabase'
 import { HIDE_KEY } from '../utils'
 import { ActivityRow } from '../components/activity'
-import { GroupRow, Panel } from '../components/rows'
+import { GroupRow, MintTop, Panel, PanelSheet, WhiteCard } from '../components/rows'
 import { MainTabbar } from '../components/Tabbar'
+import { MyQrSheet } from '../components/MyQr'
 import { ListInput, Avatar, Empty, Loading, Money, PageTitle, Sheet, useAction, useMinWidth, useToast, Wrap } from '../components/ui'
 
-type SheetKind = 'create' | 'join' | 'pickExpense'
+type SheetKind = 'create' | 'join' | 'pickExpense' | 'pickSettle' | 'qr'
 
 export default function Home() {
   const { profile } = useAuth()
@@ -65,23 +66,28 @@ export default function Home() {
     setSheet('pickExpense')
   }
 
+  // Chốt sổ: giống Thêm chi — 1 nhóm đi thẳng, nhiều nhóm thì chọn; trang nhóm tự mở sheet chốt sổ
+  const quickSettle = () => {
+    if (!list) return toast('Đang tải danh sách nhóm, thử lại sau giây lát')
+    if (!list.length) return toast('Tạo hoặc tham gia một nhóm trước', 'err')
+    if (list.length === 1) return nav('/g/' + list[0].group.id, { state: { settle: true } })
+    setSheet('pickSettle')
+  }
+
   const hidden = <span className="tracking-widest">••••••</span>
 
   /* ---- Vùng mint: lời chào + thẻ số dư + nút tắt ---- */
   const top = (
-    <section className="bg-[#d4ece1] px-4 pb-10 md:mx-4 md:rounded-3xl md:p-5 md:pb-4 xl:mx-0 dark:bg-[#0e2a22]">
-      <header className="flex items-center gap-3 pb-3 md:hidden" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
-        <button onClick={() => nav('/profile')} aria-label="Tài khoản" className="active:opacity-70">
-          <Avatar name={profile?.display_name || '?'} url={profile?.avatar_url} size={42} />
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="text-[13px] opacity-60">Xin chào 👋</div>
-          <div className="truncate text-[17px] leading-tight font-semibold">{profile?.display_name || ''}</div>
-        </div>
-        {eye('flex h-10 w-10 items-center justify-center rounded-full bg-white/70 active:bg-white dark:bg-white/10')}
-      </header>
-
-      <div className="fade-up rounded-3xl bg-white p-5 pb-4 shadow-[0_8px_24px_-10px_rgba(15,92,70,.25)] dark:bg-neutral-900 dark:shadow-none">
+    <MintTop tab className="md:pb-4 xl:mx-0"
+      media={<button onClick={() => nav('/profile')} aria-label="Tài khoản" className="active:opacity-70">
+        <Avatar name={profile?.display_name || '?'} url={profile?.avatar_url} size={42} />
+      </button>}
+      title={<>
+        <div className="text-[13px] font-normal opacity-60">Xin chào 👋</div>
+        <div className="truncate text-[17px] leading-tight font-semibold">{profile?.display_name || ''}</div>
+      </>}
+      right={eye('flex h-10 w-10 items-center justify-center rounded-full bg-white/70 active:bg-white dark:bg-white/10')}>
+      <WhiteCard className="p-5 pb-4">
         <div className="flex items-center justify-between">
           <div className="text-[14px] opacity-60">
             <span className="hidden md:inline">Xin chào {profile?.display_name || ''} 👋 · </span>
@@ -102,15 +108,15 @@ export default function Home() {
             <div className="text-[16px] font-semibold text-primary">{hide ? hidden : <Money value={totalOwed} />}</div>
           </div>
         </div>
-      </div>
+      </WhiteCard>
 
       <div className="mt-4 grid grid-cols-4 gap-1">
         <Quick icon={<ReceiptText />} label="Thêm chi" onClick={quickExpense} />
         <Quick icon={<HandCoins />} label="Trả nợ" onClick={() => nav('/debts')} badge={iOwePeople || undefined} />
-        <Quick icon={<ClipboardCheck />} label="Chốt sổ" onClick={() => toast('Sắp có: chốt sổ và gửi vào nhóm Zalo')} />
-        <Quick icon={<QrCode />} label="Mã QR" onClick={() => toast('Sắp có: mã QR nhận tiền của bạn')} />
+        <Quick icon={<ClipboardCheck />} label="Chốt sổ" onClick={quickSettle} />
+        <Quick icon={<QrCode />} label="Mã QR" onClick={() => setSheet('qr')} />
       </div>
-    </section>
+    </MintTop>
   )
 
   const groups = (
@@ -145,10 +151,10 @@ export default function Home() {
         <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-x-6 xl:gap-y-4 xl:px-4">
           <div className="xl:col-start-1">{top}</div>
           {/* điện thoại: tấm nền trắng bo góc đè lên vùng mint; máy tính: các thẻ riêng */}
-          <div className="relative -mt-6 space-y-2 rounded-t-[28px] bg-white px-2 pt-4 md:mt-4 md:space-y-4 md:rounded-none md:bg-transparent md:px-4 md:pt-0 xl:contents dark:bg-neutral-950 md:dark:bg-transparent">
+          <PanelSheet className="xl:contents">
             {groups}
             {activity}
-          </div>
+          </PanelSheet>
         </div>
       </Wrap>
 
@@ -180,6 +186,15 @@ export default function Home() {
             onClick={() => { setSheet(null); nav(`/g/${g.group.id}/expense/new`) }} />)}
         </div>
       </Sheet>
+
+      <Sheet opened={sheet === 'pickSettle'} onClose={() => setSheet(null)} title="Chốt sổ nhóm nào?">
+        <div className="px-2 pt-1">
+          {list?.map((g) => <GroupRow key={g.group.id} g={g} hide={hide}
+            onClick={() => { setSheet(null); nav('/g/' + g.group.id, { state: { settle: true } }) }} />)}
+        </div>
+      </Sheet>
+
+      <MyQrSheet opened={sheet === 'qr'} onClose={() => setSheet(null)} />
 
       <MainTabbar active="home" />
     </Page>

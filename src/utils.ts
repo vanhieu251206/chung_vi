@@ -75,7 +75,9 @@ export const BANKS: { bin: string; name: string }[] = [
 export const bankName = (bin?: string | null) => BANKS.find((b) => b.bin === bin)?.name || ''
 
 export function vietQrUrl(bin: string, acc: string, holder: string | null, amount: number, info: string) {
-  const q = new URLSearchParams({ amount: String(amount), addInfo: info })
+  const q = new URLSearchParams()
+  if (amount > 0) q.set('amount', String(amount))
+  if (info) q.set('addInfo', info)
   if (holder) q.set('accountName', holder)
   return `https://img.vietqr.io/image/${bin}-${encodeURIComponent(acc)}-compact2.png?${q}`
 }

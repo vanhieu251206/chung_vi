@@ -6,8 +6,8 @@ import { useMyGroups } from '../data'
 import type { Payment } from '../types'
 import { ActivityRow } from '../components/activity'
 import { MainTabbar } from '../components/Tabbar'
-import { Panel, Row } from '../components/rows'
-import { Avatar, Empty, Loading, MobileTitle, Money, PageTitle, Wrap } from '../components/ui'
+import { MintTop, Panel, PanelSheet, Row, WhiteCard } from '../components/rows'
+import { Avatar, Empty, Loading, Money, PageTitle, Wrap } from '../components/ui'
 import { HIDE_KEY, timeAgo } from '../utils'
 
 const FILTERS = [
@@ -45,11 +45,24 @@ export default function ActivityPage() {
 
   return (
     <Page className="pb-28 max-md:!bg-white md:pb-10 max-md:dark:!bg-neutral-950">
-      <MobileTitle title="Hoạt động" />
       <Wrap>
         <PageTitle title="Hoạt động" />
-        {!list && <Loading />}
-        <div className="space-y-4 px-2 md:px-4">
+        <MintTop tab title="Hoạt động">
+          <WhiteCard className="grid grid-cols-2 p-5 pb-4">
+            <div className="min-w-0">
+              <div className="text-[13px] opacity-60">Cần bạn xác nhận</div>
+              <div className={'text-[22px] leading-tight font-bold ' + (toConfirm.length ? 'text-amber-600' : 'opacity-40')}>{toConfirm.length}</div>
+              <div className="text-[12px] opacity-50">khoản thanh toán</div>
+            </div>
+            <div className="min-w-0 border-l border-black/[.06] pl-4 dark:border-white/10">
+              <div className="text-[13px] opacity-60">Bạn đang chờ</div>
+              <div className={'text-[22px] leading-tight font-bold ' + (waiting.length ? '' : 'opacity-40')}>{waiting.length}</div>
+              <div className="text-[12px] opacity-50">người nhận xác nhận</div>
+            </div>
+          </WhiteCard>
+        </MintTop>
+        <PanelSheet>
+          {!list && <Loading />}
           {toConfirm.length > 0 && (
             <Panel title={<span className="flex items-center gap-2">Cần bạn xử lý
               <span className="rounded-full bg-red-500 px-2 text-[12px] leading-5 text-white">{toConfirm.length}</span></span>}>
@@ -75,7 +88,7 @@ export default function ActivityPage() {
             </Panel>
           )}
           {list?.length === 0 && <Empty icon={<Inbox className="h-8 w-8" />} text="Tham gia một nhóm để xem hoạt động." />}
-        </div>
+        </PanelSheet>
       </Wrap>
 
       <MainTabbar active="activity" />

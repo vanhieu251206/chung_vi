@@ -28,6 +28,10 @@ interface UserRow {
   last_seen_at: string | null; src: string | null; installed: boolean | null; referred_by: string | null
   groups: number; days_active: number; is_admin: boolean; is_test: boolean
 }
+interface FeedbackRow {
+  id: string; kind: 'bug' | 'idea' | 'other'; message: string; page: string | null; user_agent: string | null
+  status: 'new' | 'done'; created_at: string; display_name: string | null; avatar_url: string | null; email: string | null; is_test: boolean
+}
 interface GroupRow { id: string; name: string; created_at: string; owner: string | null; members: number; virtual: number; expenses: number; amount: number; last_activity: string | null; is_test: boolean }
 
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
@@ -144,6 +148,8 @@ function Dashboard({ ov, days, ret, withTest, setWithTest, reload }:
           </div>
         </Panel>
       )}
+
+      <Feedbacks />
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Users onChanged={reload} />
@@ -412,5 +418,64 @@ function Groups() {
         </div>
       ))}
     </ListShell>
+  )
+}
+
+/* ---------------- Góp ý / báo lỗi từ người dùng ---------------- */
+const KIND: Record<FeedbackRow['kind'], [string, string]> = {
+  bug: ['Lỗi', 'bg-red-500/15 text-red-600 dark:text-red-400'],
+  idea: ['Ý tưởng', 'bg-primary/15 text-primary'],
+  other: ['Khác', 'bg-black/10 dark:bg-white/15'],
+}
+
+function Feedbacks() {
+  const [onlyNew, setOnlyNew] = useState(true)
+  const [data, setData] = useState<{ total: number; new: number; rows: FeedbackRow[] } | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const load = useCallback(() => {
+    supabase.rpc('admin_feedback', { p_status: onlyNew ? 'new' : null, p_limit: 50 }).then(({ data, error }) => {
+      if (error) return setErr(/function|schema cache/i.test(error.message) ? 'Chưa chạy patch 006_feedback.sql trên Supabase.' : error.message)
+      setErr(null); setData(data)
+    })
+  }, [onlyNew])
+  useEffect(() => { load() }, [load])
+
+  const mark = async (f: FeedbackRow) => {
+    setBusy(f.id)
+    const { error } = await supabase.rpc('admin_set_feedback', { p_id: f.id, p_status: f.status === 'new' ? 'done' : 'new' })
+    setBusy(null)
+    if (error) return alert(error.message)
+    load()
+  }
+
+  return (
+    <Panel title={<span className="flex items-center gap-2">Góp ý / báo lỗi
+      {!!data?.new && <span className="rounded-full bg-red-500 px-2 text-[12px] leading-5 text-white">{data.new} mới</span>}</span>}
+      right={<button onClick={() => setOnlyNew(!onlyNew)} className="rounded-full bg-black/5 px-3 py-1 text-[13px] font-medium dark:bg-white/10">
+        {onlyNew ? 'Xem tất cả' : 'Chỉ chưa xử lý'}</button>}>
+      {err ? <p className="px-3 pb-3 text-[14px] text-red-500">{err}</p>
+        : !data ? <Loading />
+        : data.rows.length === 0 ? <p className="px-3 pb-3 text-[14px] opacity-50">{onlyNew ? 'Không có góp ý mới.' : 'Chưa có góp ý nào.'}</p>
+        : data.rows.map((f) => (
+          <div key={f.id} className={'flex gap-3 px-3 py-2.5 ' + (f.status === 'done' ? 'opacity-50' : '')}>
+            <Avatar name={f.display_name || '?'} url={f.avatar_url} size={38} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5 text-[14px]">
+                <span className={'rounded px-1.5 text-[11px] font-semibold ' + KIND[f.kind][1]}>{KIND[f.kind][0]}</span>
+                <b className="truncate">{f.display_name || '(đã xoá)'}</b>
+                {f.is_test && <span className="rounded bg-amber-500/15 px-1.5 text-[10px] text-amber-700 dark:text-amber-400">TEST</span>}
+                <span className="text-[12px] opacity-50">· {timeAgo(f.created_at)}</span>
+              </div>
+              <p className="mt-0.5 text-[15px] whitespace-pre-wrap break-words">{f.message}</p>
+              <div className="truncate text-[11px] opacity-40" title={f.user_agent || ''}>{f.email} · {f.page} · {f.user_agent}</div>
+            </div>
+            <button onClick={() => mark(f)} disabled={busy === f.id}
+              className="h-fit shrink-0 rounded-full px-2 py-0.5 text-[12px] text-primary hover:bg-primary/10 disabled:opacity-40">
+              {f.status === 'new' ? 'Đã xử lý' : 'Mở lại'}
+            </button>
+          </div>
+        ))}
+    </Panel>
   )
 }

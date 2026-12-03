@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Block, BlockFooter, Button, List, ListItem, Page, Segmented, SegmentedButton } from 'konsta/react'
-import { Camera, ChartColumn, CreditCard, KeyRound, Landmark, LogOut, Moon, Sun, SunMoon, UserRound } from 'lucide-react'
+import { Camera, ChartColumn, CreditCard, KeyRound, Landmark, LogOut, MessageSquareText, Moon, ShieldCheck, Sun, SunMoon, UserRound } from 'lucide-react'
 import { setScheme, useScheme, type Scheme } from '../theme'
 import { useAuth } from '../auth'
 import { supabase } from '../supabase'
@@ -11,6 +11,7 @@ import { MintTop, WhiteCard } from '../components/rows'
 import { useIsAdmin } from '../analytics'
 import { useNavigate } from 'react-router-dom'
 import { AvatarCropper } from '../components/AvatarCropper'
+import { FeedbackSheet } from '../components/Feedback'
 
 const ic = 'h-5 w-5 opacity-50'
 const SCHEMES = [['system', 'Tự động', SunMoon], ['light', 'Sáng', Sun], ['dark', 'Tối', Moon]] as const satisfies readonly (readonly [Scheme, string, unknown])[]
@@ -23,6 +24,7 @@ export default function ProfilePage() {
   const [holder, setHolder] = useState('')
   const [pw, setPw] = useState('')
   const [cropFile, setCropFile] = useState<File | null>(null)
+  const [fbOpen, setFbOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const { busy, run } = useAction()
   const dialog = useDialog()
@@ -92,7 +94,7 @@ export default function ProfilePage() {
       <Wrap className="max-w-5xl">
       {/* Điện thoại: thẻ hồ sơ trên nền mint */}
       <div className="md:hidden">
-        <MintTop title={<span className="text-[22px] font-bold">Tài khoản</span>}>
+        <MintTop tab title="Tài khoản">
           <WhiteCard>{avatarBlock}</WhiteCard>
         </MintTop>
       </div>
@@ -102,10 +104,16 @@ export default function ProfilePage() {
         {/* Cột trái (máy tính): thẻ hồ sơ + đăng xuất */}
         <Card className="hidden md:sticky md:top-6 md:block md:pb-4">
           {avatarBlock}
-          <div className="hidden px-4 md:block">
+          <div className="hidden space-y-2 px-4 md:block">
+            <Button rounded tonal onClick={() => setFbOpen(true)}>
+              <MessageSquareText className="mr-2 h-4 w-4" />Góp ý / Báo lỗi
+            </Button>
             <Button rounded outline className="!text-red-500" onClick={signOut}>
               <LogOut className="mr-2 h-4 w-4" />Đăng xuất
             </Button>
+            <button onClick={() => nav('/privacy')} className="w-full pt-1 text-center text-[13px] opacity-50 hover:underline">
+              Chính sách quyền riêng tư
+            </button>
           </div>
         </Card>
 
@@ -163,6 +171,8 @@ export default function ProfilePage() {
       </div>
 
       <List strongIos insetIos className="md:hidden">
+        <ListItem link title="Góp ý / Báo lỗi" media={<MessageSquareText className="h-5 w-5 text-primary" />} onClick={() => setFbOpen(true)} />
+        <ListItem link title="Chính sách quyền riêng tư" media={<ShieldCheck className="h-5 w-5 text-primary" />} onClick={() => nav('/privacy')} />
         {admin && <ListItem link title="Quản trị" media={<ChartColumn className="h-5 w-5 text-primary" />} onClick={() => nav('/admin')} />}
         <ListItem link chevronIos={false} title={<span className="text-red-500">Đăng xuất</span>}
           media={<LogOut className="h-5 w-5 text-red-500" />} onClick={signOut} />
@@ -174,6 +184,8 @@ export default function ProfilePage() {
       <input ref={fileRef} type="file" accept="image/*" hidden
         onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropFile(f); e.target.value = '' }} />
       {cropFile && <AvatarCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={upload} />}
+
+      <FeedbackSheet opened={fbOpen} onClose={() => setFbOpen(false)} />
 
       <MainTabbar active="me" />
     </Page>

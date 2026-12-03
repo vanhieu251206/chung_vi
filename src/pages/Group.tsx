@@ -1,18 +1,19 @@
-import { useState, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { Block, Button, Chip, List, ListItem, Navbar, Page } from 'konsta/react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Block, Button, Chip, List, ListItem, Page } from 'konsta/react'
 import {
-  ArrowRight, ChevronLeft, ClipboardCheck, Clock, Copy, DoorOpen, HandCoins, Inbox, Pencil, Plus, ReceiptText,
+  ArrowRight, ClipboardCheck, Clock, Copy, DoorOpen, HandCoins, Inbox, Pencil, Plus, ReceiptText,
   Share2, Sparkles, Trash2, UserPlus,
 } from 'lucide-react'
 import { useGroupData, useGroupView, type GroupData } from '../data'
 import { useAuth } from '../auth'
 import { trackEvent } from '../analytics'
 import { rpc } from '../supabase'
-import { ListInput, Avatar, Back, Empty, Loading, Money, SectionTitle, Sheet, useAction, useDialog, useMinWidth, useToast, Wrap } from '../components/ui'
-import { Row, Signed, Sub } from '../components/rows'
+import { ListInput, Avatar, Empty, Money, SectionTitle, Sheet, useAction, useDialog, useMinWidth, useToast, Wrap } from '../components/ui'
+import { MintStatus, MintTop, Row, Signed, Sub, WhiteCard, WhiteSheet } from '../components/rows'
 import { fmt, fmtDate, inviteLink, remain, timeAgo } from '../utils'
 import { ActivityRow } from '../components/activity'
+import { SettleSheet } from '../components/Settle'
 import type { Expense, Group, Member } from '../types'
 
 type Tab = 'expenses' | 'debts' | 'members' | 'activity'
@@ -48,50 +49,45 @@ export default function GroupPage() {
   const pick = (t: Tab) => { setTab(t); sessionStorage.setItem('tab-' + gid, t) }
 
   if (error) return (
-    <Page>
-      <Navbar title="Nhóm" left={<Back to="/" />} />
-      <Block strong inset className="text-center">
+    <MintStatus title="Nhóm" onBack={() => nav('/')}>
+      <div className="py-4 text-center">
         <p className="text-red-500">{error}</p>
         <Button rounded tonal className="mt-3" onClick={() => nav('/')}>Về trang chủ</Button>
-      </Block>
-    </Page>
+      </div>
+    </MintStatus>
   )
-  if (!data || !v) return <Page><Navbar title="" left={<Back to="/" />} /><Loading /></Page>
+  if (!data || !v) return <MintStatus onBack={() => nav('/')} />
   return <GroupView data={data} v={v} xl={xl} tab={tab} pick={pick} reload={reload} />
 }
 
 function GroupView({ data, v, xl, tab, pick, reload }:
   { data: GroupData; v: View; xl: boolean; tab: Tab; pick: (t: Tab) => void; reload: () => void }) {
   const nav = useNavigate()
-  const toast = useToast()
   const share = useShareInvite(data.group)
   const gid = data.group.id
   const cur: Tab = xl && tab === 'debts' ? 'expenses' : tab
   const addExpense = () => nav(`/g/${gid}/expense/new`)
   const net = v.owedToMe - v.iOwe
+  // Trang chủ bấm "Chốt sổ" → mở thẳng sheet chốt sổ
+  const loc = useLocation()
+  const [settle, setSettle] = useState(() => !!(loc.state as { settle?: boolean } | null)?.settle)
+  useEffect(() => { if (settle) nav('.', { replace: true, state: null }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const count = data.members.filter((m) => m.active).length
 
   return (
     <Page className="pb-10 max-md:!bg-white max-md:dark:!bg-neutral-950">
       <Wrap className="xl:max-w-6xl">
         {/* ---- Vùng mint: tên nhóm + số dư + nút tắt ---- */}
-        <section className="bg-[#d4ece1] px-4 pb-10 md:mx-4 md:mt-6 md:rounded-3xl md:p-5 md:pb-4 dark:bg-[#0e2a22]">
-          <header className="flex items-center gap-3 pb-3 max-md:pt-[calc(env(safe-area-inset-top)+12px)]">
-            <button onClick={() => nav('/')} aria-label="Quay lại"
-              className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/70 active:bg-white md:hidden dark:bg-white/10">
-              <ChevronLeft className="h-6 w-6" />
-            </button>
-            <Avatar name={data.group.name} size={40} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[18px] leading-tight font-bold">{data.group.name}</div>
-              <div className="text-[13px] opacity-60">{count} thành viên</div>
-            </div>
-            {v.me && <span className="hidden md:block">
-              <Button rounded inline onClick={addExpense}><Plus className="mr-1 h-4 w-4" />Thêm khoản chi</Button>
-            </span>}
-          </header>
-
-          <div className="fade-up rounded-3xl bg-white p-5 pb-4 shadow-[0_8px_24px_-10px_rgba(15,92,70,.25)] dark:bg-neutral-900 dark:shadow-none">
+        <MintTop onBack={() => nav('/')} backOnDesktop={false} className="md:pb-4"
+          media={<Avatar name={data.group.name} size={40} />}
+          title={<>
+            <div className="truncate text-[18px] leading-tight font-bold">{data.group.name}</div>
+            <div className="text-[13px] font-normal opacity-60">{count} thành viên</div>
+          </>}
+          right={v.me && <span className="hidden md:block">
+            <Button rounded inline onClick={addExpense}><Plus className="mr-1 h-4 w-4" />Thêm khoản chi</Button>
+          </span>}>
+          <WhiteCard className="p-5 pb-4">
             <div className="text-[14px] opacity-60">{net > 0 ? 'Bạn được nhận' : net < 0 ? 'Bạn đang nợ' : 'Số dư của bạn'}</div>
             <div className={'text-[30px] leading-tight font-bold tracking-tight ' + (net < 0 ? 'text-red-500' : '')}>
               {net === 0 ? 'Đã cân 🎉' : <Money value={Math.abs(net)} />}
@@ -101,21 +97,21 @@ function GroupView({ data, v, xl, tab, pick, reload }:
               <Stat label="Được nhận" value={v.owedToMe} cls="text-primary" border />
               <Stat label="Tổng chi nhóm" value={v.totalSpent} border />
             </div>
-          </div>
+          </WhiteCard>
 
           {v.me && (
             <div className="mt-4 grid grid-cols-4 gap-1">
               <Quick icon={<ReceiptText />} label="Thêm chi" onClick={addExpense} />
               <Quick icon={<HandCoins />} label="Trả nợ" onClick={() => (xl ? null : pick('debts'))} dot={v.needMyConfirm.length > 0} />
               <Quick icon={<UserPlus />} label="Mời bạn" onClick={share} />
-              <Quick icon={<ClipboardCheck />} label="Chốt sổ" onClick={() => toast('Sắp có: chốt sổ và gửi vào nhóm Zalo')} />
+              <Quick icon={<ClipboardCheck />} label="Chốt sổ" onClick={() => setSettle(true)} />
             </div>
           )}
-        </section>
+        </MintTop>
 
         {/* ---- Tấm trắng: tab + nội dung (máy tính: thẻ, xl thêm cột Công nợ) ---- */}
         <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)] xl:items-start xl:gap-6 xl:px-4">
-          <section className="relative -mt-6 min-w-0 rounded-t-[28px] bg-white px-2 pt-4 md:mx-4 md:mt-4 md:rounded-3xl md:p-2 md:shadow-sm md:ring-1 md:ring-black/5 xl:mx-0 dark:bg-neutral-950 md:dark:bg-neutral-900 md:dark:ring-white/10">
+          <WhiteSheet className="min-w-0 px-2 pt-4 md:p-2 xl:mx-0">
             <div className="flex gap-2 overflow-x-auto px-2 pb-2 md:pt-2">
               {TABS.filter(([k]) => !(xl && k === 'debts')).map(([k, l]) => (
                 <button key={k} onClick={() => pick(k)}
@@ -133,7 +129,7 @@ function GroupView({ data, v, xl, tab, pick, reload }:
               {cur === 'members' && <MembersTab data={data} v={v} reload={reload} share={share} />}
               {cur === 'activity' && <ActivityTab data={data} />}
             </div>
-          </section>
+          </WhiteSheet>
           {xl && (
             <section className="mt-4 min-w-0 rounded-3xl bg-white p-2 shadow-sm ring-1 ring-black/5 dark:bg-neutral-900 dark:ring-white/10">
               <div className="flex items-center gap-1.5 px-3 pt-2 text-[18px] font-bold">Công nợ
@@ -143,6 +139,7 @@ function GroupView({ data, v, xl, tab, pick, reload }:
           )}
         </div>
       </Wrap>
+      <SettleSheet data={data} v={v} opened={settle} onClose={() => setSettle(false)} />
     </Page>
   )
 }

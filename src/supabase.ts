@@ -16,6 +16,7 @@ let oauthOnce: Promise<void> | null = null
 /** Nếu URL có ?code= (Google vừa redirect về) → đổi lấy phiên rồi xoá query. Chỉ chạy 1 lần. */
 export function consumeOAuthRedirect(): Promise<void> {
   return (oauthOnce ??= (async () => {
+    await consumeGoogleReturn()
     const q = new URLSearchParams(location.search)
     const code = q.get('code')
     const err = q.get('error_description') || q.get('error')
@@ -41,13 +42,54 @@ export function inAppBrowser(): 'android' | 'ios' | null {
   return /Android/i.test(ua) ? 'android' : 'ios'
 }
 
+/*
+ * Đăng nhập Google kiểu "id_token": Google redirect thẳng về app (vanhieu251206.github.io) thay vì <ref>.supabase.co
+ * → màn Google hiện tên miền của mình (và tên "Chung Ví" sau khi verify branding). App nhận id_token ở #fragment
+ * rồi đưa cho Supabase qua signInWithIdToken. Chưa cấu hình client ID → dùng luồng redirect cũ của Supabase.
+ * Client ID Google là thông tin công khai (luôn nằm trên URL đăng nhập), không phải secret.
+ */
+const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || ''
+const NONCE_KEY = 'chungvi.gnonce'
+const appUrl = () => location.origin + location.pathname // không kèm #route; link mời đã lưu ở storage
+
+// Đọc #id_token ngay khi tải module, trước khi HashRouter coi fragment là đường dẫn
+const googleReturn = (() => {
+  const h = new URLSearchParams(location.hash.slice(1))
+  const token = h.get('id_token'), err = h.get('error')
+  if (!token && !err) return null
+  history.replaceState(null, '', location.pathname + location.search)
+  return { token, err, state: h.get('state') }
+})()
+
+const randomHex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('')
+const sha256Hex = async (s: string) =>
+  [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('')
+
+async function consumeGoogleReturn() {
+  if (!googleReturn) return
+  const saved = localStorage.getItem(NONCE_KEY)
+  localStorage.removeItem(NONCE_KEY)
+  if (googleReturn.err) return void localStorage.setItem(OAUTH_ERR_KEY, googleReturn.err)
+  const [state, nonce] = (saved || '').split(':')
+  if (!nonce || state !== googleReturn.state) return void localStorage.setItem(OAUTH_ERR_KEY, 'code verifier')
+  const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: googleReturn.token!, nonce })
+  if (error) localStorage.setItem(OAUTH_ERR_KEY, error.message)
+}
+
 export async function signInWithGoogle() {
+  if (GOOGLE_CLIENT_ID) {
+    const nonce = randomHex(16), state = randomHex(8)
+    localStorage.setItem(NONCE_KEY, `${state}:${nonce}`) // localStorage: sống qua lần redirect ra ngoài PWA iOS
+    const q = new URLSearchParams({
+      client_id: GOOGLE_CLIENT_ID, redirect_uri: appUrl(), response_type: 'id_token',
+      scope: 'openid email profile', nonce: await sha256Hex(nonce), state, prompt: 'select_account',
+    })
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q)
+    return new Promise<never>(() => {}) // đang chuyển trang
+  }
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: {
-      redirectTo: location.origin + location.pathname, // không kèm #route; link mời đã lưu ở storage
-      queryParams: { prompt: 'select_account' },
-    },
+    options: { redirectTo: appUrl(), queryParams: { prompt: 'select_account' } },
   })
   if (error) throw error
 }

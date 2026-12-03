@@ -16,6 +16,7 @@ import DebtsPage from './pages/Debts'
 import ActivityPage from './pages/Activity'
 import SideNav from './components/SideNav'
 import AdminPage from './pages/Admin'
+import PrivacyPage from './pages/Privacy'
 import { trackOpen } from './analytics'
 
 const NEXT_KEY = 'chungvi.next'
@@ -48,7 +49,7 @@ function Gate() {
   }, [uid])
 
   if (loading) return <Loading />
-  if (!session) return <AuthPage />
+  if (!session) return loc.pathname === '/privacy' ? <PrivacyPage /> : <AuthPage />
   return (
     <>
       <SideNav />
@@ -61,6 +62,7 @@ function Gate() {
       <Route path="/debts" element={<DebtsPage />} />
       <Route path="/activity" element={<ActivityPage />} />
       <Route path="/admin" element={<AdminPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/g/:gid" element={<GroupPage />} />
       <Route path="/g/:gid/expense/new" element={<ExpenseForm />} />
       <Route path="/g/:gid/expense/:eid" element={<ExpenseForm />} />

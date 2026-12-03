@@ -43,7 +43,7 @@ export async function trackOpen(uid: string) {
 }
 
 /** Sự kiện đơn giản (gửi lời mời…) — không chặn giao diện, lỗi thì bỏ qua */
-export function trackEvent(type: 'invite_share' | 'invite_copy', groupId?: string) {
+export function trackEvent(type: 'invite_share' | 'invite_copy' | 'settle_share' | 'qr_share', groupId?: string) {
   supabase.rpc('track_event', { p_type: type, p_group: groupId ?? null }).then(() => {}, () => {})
 }
 

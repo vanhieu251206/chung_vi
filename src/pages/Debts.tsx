@@ -5,8 +5,8 @@ import { PartyPopper } from 'lucide-react'
 import { useMyGroups, type Person } from '../data'
 import { MainTabbar } from '../components/Tabbar'
 import { HIDE_KEY } from '../utils'
-import { Panel, PersonRow, Row, Signed } from '../components/rows'
-import { Avatar, Empty, Loading, MobileTitle, Money, PageTitle, Sheet, Wrap } from '../components/ui'
+import { MintTop, Panel, PanelSheet, PersonRow, Row, Signed, WhiteCard } from '../components/rows'
+import { Avatar, Empty, Loading, Money, PageTitle, Sheet, Wrap } from '../components/ui'
 
 /** Tab Công nợ: gộp số dư theo từng người qua mọi nhóm */
 export default function DebtsPage() {
@@ -25,28 +25,28 @@ export default function DebtsPage() {
 
   return (
     <Page className="pb-28 max-md:!bg-white md:pb-10 max-md:dark:!bg-neutral-950">
-      <MobileTitle title="Công nợ" />
       <Wrap>
         <PageTitle title="Công nợ" />
-        <div className="grid grid-cols-2 gap-3 px-4">
-          <div className="rounded-3xl bg-red-500/[.07] p-4">
-            <div className="text-[13px] opacity-60">Bạn cần trả</div>
-            <div className="text-[20px] font-bold text-red-500">{hide ? hid : <Money value={sum(owe)} />}</div>
-            <div className="text-[12px] opacity-50">{owe.length} người</div>
-          </div>
-          <div className="rounded-3xl bg-primary/[.08] p-4">
-            <div className="text-[13px] opacity-60">Cần thu về</div>
-            <div className="text-[20px] font-bold text-primary">{hide ? hid : <Money value={sum(owed)} />}</div>
-            <div className="text-[12px] opacity-50">{owed.length} người</div>
-          </div>
-        </div>
+        <MintTop tab title="Công nợ">
+          <WhiteCard className="grid grid-cols-2 p-5 pb-4">
+            <div className="min-w-0">
+              <div className="text-[13px] opacity-60">Bạn cần trả</div>
+              <div className="truncate text-[22px] leading-tight font-bold text-red-500">{hide ? hid : <Money value={sum(owe)} />}</div>
+              <div className="text-[12px] opacity-50">{owe.length} người</div>
+            </div>
+            <div className="min-w-0 border-l border-black/[.06] pl-4 dark:border-white/10">
+              <div className="text-[13px] opacity-60">Cần thu về</div>
+              <div className="truncate text-[22px] leading-tight font-bold text-primary">{hide ? hid : <Money value={sum(owed)} />}</div>
+              <div className="text-[12px] opacity-50">{owed.length} người</div>
+            </div>
+          </WhiteCard>
+        </MintTop>
 
-        {!list && <Loading />}
-        {list && people.length === 0 && (
-          <Empty icon={<PartyPopper className="h-8 w-8" />} text="Bạn không nợ ai, cũng không ai nợ bạn." />
-        )}
-
-        <div className="mt-4 space-y-4 px-2 md:px-4">
+        <PanelSheet>
+          {!list && <Loading />}
+          {list && people.length === 0 && (
+            <Empty icon={<PartyPopper className="h-8 w-8" />} text="Bạn không nợ ai, cũng không ai nợ bạn." />
+          )}
           {owe.length > 0 && (
             <Panel title="Bạn cần trả">
               {owe.map((p) => <PersonRow key={p.key} p={p} hide={hide} sub={sub(p)} onClick={() => pick(p)} />)}
@@ -58,9 +58,9 @@ export default function DebtsPage() {
             </Panel>
           )}
           {people.length > 0 && (
-            <p className="px-3 text-[13px] opacity-45">Chọn một người để trả nợ (quét VietQR), báo đã trả hoặc nhắc nợ.</p>
+            <p className="px-3 pb-2 text-[13px] opacity-45">Chọn một người để trả nợ (quét VietQR), báo đã trả hoặc nhắc nợ.</p>
           )}
-        </div>
+        </PanelSheet>
       </Wrap>
 
       <Sheet opened={!!open} onClose={() => setOpen(null)}

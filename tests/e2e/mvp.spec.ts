@@ -35,44 +35,7 @@ test.describe('MVP', () => {
     await login(page, A)
     await expect(visible(page, name)).toBeVisible() // chờ danh sách nhóm tải xong
     await button(page, 'Chốt sổ').click()
-    await expect(page).toHaveURL(new RegExp(`#/g/${gid}import { addExpense, button, createUser, login, rpc, setupGroup, visible, expect, test } from './helpers'
-
-// Tính năng thêm khi chuẩn bị MVP: Chốt sổ, Mã QR, Góp ý, Chính sách quyền riêng tư, tab có vùng mint
-test.describe('MVP', () => {
-  test('Chốt sổ: trang nhóm hiện tin nhắn tổng kết có số dư + cần chuyển, kèm/bỏ số tài khoản', async ({ page }) => {
-    const A = await createUser('Settle' + test.info().project.name)
-    const B = await createUser('B')
-    await A.client.from('profiles').update({ bank_bin: '970436', bank_account_number: '0123456789', bank_account_name: 'NGUYEN VAN SETTLE' })
-      .eq('id', A.session.user.id)
-    const { gid, name } = await setupGroup(A, [B], 'Nhóm chốt sổ')
-    await addExpense(A, gid, 'Lẩu', 90000, A.name)
-    await login(page, A)
-    await page.goto(`./#/g/${gid}`)
-    await button(page, 'Chốt sổ').click()
-    // Mặc định là ảnh báo cáo
-    await expect(page.getByAltText('Ảnh báo cáo chốt sổ')).toBeVisible()
-    await page.locator('.k-segmented').getByText('Chữ', { exact: true }).click()
-
-    const pre = page.getByLabel('Nội dung chốt sổ')
-    await expect(pre).toContainText(`CHỐT SỔ "${name}"`)
-    await expect(pre).toContainText('Tổng chi: 90.000đ · 1 khoản')
-    await expect(pre).toContainText(`${B.name} → ${A.name}: 45.000đ`)
-    await expect(pre).toContainText(`${A.name}: +45.000đ`)
-    await expect(pre).toContainText('Vietcombank 0123456789 (NGUYEN VAN SETTLE)')
-    await expect(pre).toContainText('#/join/')
-
-    await page.getByText('Kèm số tài khoản nhận tiền').click()
-    await expect(pre).not.toContainText('0123456789')
-  })
-
-  test('Chốt sổ từ trang chủ (1 nhóm) → mở thẳng sheet trong trang nhóm', async ({ page }) => {
-    const A = await createUser('SettleHome' + test.info().project.name)
-    const B = await createUser('B')
-    const { gid, name } = await setupGroup(A, [B])
-    await login(page, A)
-    await expect(visible(page, name)).toBeVisible() // chờ danh sách nhóm tải xong
-    await button(page, 'Chốt sổ').click()
-))
+    await expect(page).toHaveURL(new RegExp(`#/g/${gid}$`))
     await page.locator('.k-segmented').getByText('Chữ', { exact: true }).click()
     await expect(page.getByLabel('Nội dung chốt sổ')).toContainText('Mọi người đã cân')
   })

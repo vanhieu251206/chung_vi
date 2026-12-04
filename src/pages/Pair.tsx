@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Block, Button, Checkbox, Chip, List, ListItem, Page, Segmented, SegmentedButton } from 'konsta/react'
-import { ArrowDownLeft, ArrowUpRight, Clock, Landmark, ReceiptText } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Clock, Landmark, ReceiptText } from 'lucide-react'
 import { useGroupData, useGroupView, type GroupData } from '@/data/group'
 import { rpc } from '@/lib/supabase'
 import { ListInput, Avatar, Money, Sheet, useAction, useGoBack, Wrap } from '@/components/ui/base'
@@ -44,13 +44,19 @@ export default function PairPage() {
   const pending = between.filter((p) => p.status === 'pending')
   const history = between.filter((p) => p.status !== 'pending')
   const net = theyOwe - iOwe
+  // Nợ gốc 2 chiều → phần tự bù trừ (server đã cấn sẵn vào paid_amount)
+  const rawSum = (from: string, to: string) =>
+    data.debts.filter((d) => d.from_member_id === from && d.to_member_id === to).reduce((s, d) => s + d.amount, 0)
+  const rawIOwe = rawSum(me.id, other.id)
+  const rawTheyOwe = rawSum(other.id, me.id)
+  const offset = Math.min(rawIOwe, rawTheyOwe)
 
   const debtList = (list: Debt[]) => list.map((d) => {
     const e = exTitle(d.expense_id)
     return (
       <Row key={d.id} title={e?.title || 'Khoản chi'}
         media={<span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-black/5 dark:bg-white/10"><ReceiptText className="h-5 w-5 opacity-60" /></span>}
-        sub={<span className="tabular">{e && fmtDate(e.expense_date)}{d.paid_amount > 0 && ` · đã trả ${fmt(d.paid_amount)}/${fmt(d.amount)}`}</span>}
+        sub={<span className="tabular">{e && fmtDate(e.expense_date)}{d.paid_amount > 0 && ` · đã trừ ${fmt(d.paid_amount)}/${fmt(d.amount)}`}</span>}
         right={<span className="tabular text-[15px] font-semibold">{fmt(remain(d))}</span>} />
     )
   })
@@ -134,6 +140,13 @@ export default function PairPage() {
             {debtList(theyOweList)}
           </>}
 
+          {offset > 0 && <>
+            <Sub>Tự bù trừ hai chiều</Sub>
+            <Row title={`Đã cấn ${fmt(offset)}`}
+              media={<span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-500"><ArrowLeftRight className="h-5 w-5" /></span>}
+              sub={<span className="tabular">{other.display_name} nợ bạn {fmt(rawTheyOwe)} · bạn nợ {other.display_name} {fmt(rawIOwe)}</span>} />
+          </>}
+
           {history.length > 0 && <>
             <Sub>Lịch sử thanh toán</Sub>
             {history.map((p) => {
@@ -154,7 +167,7 @@ export default function PairPage() {
               )
             })}
           </>}
-          {net === 0 && !pending.length && !history.length &&
+          {net === 0 && !offset && !pending.length && !history.length &&
             <p className="py-6 text-center text-[14px] opacity-50">Chưa có khoản nào giữa hai bạn.</p>}
         </WhiteSheet>
 

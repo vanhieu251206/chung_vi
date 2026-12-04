@@ -74,21 +74,27 @@ await expectErr(A, 'save_expense', {
   p_shares: [{ member_id: mA, share: 30 }, { member_id: mB, share: 30 }],
 }, 'Chặn khoản chi có tổng phần chia lệch')
 let debts = await rows(A, 'debts', (x) => x.eq('group_id', gid))
-ok(owed(debts, mB, mA) === 100000 && owed(debts, vC, mA) === 100000 && owed(debts, mA, mB) === 50000,
-  'Công nợ đúng: B→A 100k, C→A 100k, A→B 50k')
+ok(owed(debts, mB, mA) === 50000 && owed(debts, vC, mA) === 100000 && owed(debts, mA, mB) === 0,
+  'Tự bù trừ 2 chiều: B→A 100k − A→B 50k = B nợ A 50k; C→A 100k')
 
-// Thanh toán một phần: B báo trả A 60k → A xác nhận
-const p1 = await call(B, 'create_payment', { p_group: gid, p_from: mB, p_to: mA, p_mode: 'custom', p_amount: 60000, p_debt_ids: null, p_note: 'ck' })
-ok(p1.status === 'pending', 'B trả A 60k → chờ xác nhận')
+// Thanh toán một phần: B báo trả A 30k → A xác nhận
+const p1 = await call(B, 'create_payment', { p_group: gid, p_from: mB, p_to: mA, p_mode: 'custom', p_amount: 30000, p_debt_ids: null, p_note: 'ck' })
+ok(p1.status === 'pending', 'B trả A 30k → chờ xác nhận')
 await expectErr(B, 'create_payment', { p_group: gid, p_from: mB, p_to: mA, p_mode: 'full', p_amount: 0, p_debt_ids: null, p_note: '' },
   'Chặn tạo 2 yêu cầu chờ cùng lúc')
 await expectErr(B, 'respond_payment', { p_payment: p1.id, p_accept: true, p_note: '' }, 'B không tự xác nhận được khoản mình trả')
 await call(A, 'respond_payment', { p_payment: p1.id, p_accept: true, p_note: '' })
 debts = await rows(A, 'debts', (x) => x.eq('group_id', gid))
-ok(owed(debts, mB, mA) === 40000, 'A xác nhận → B còn nợ A 40k')
+ok(owed(debts, mB, mA) === 20000, 'A xác nhận → B còn nợ A 20k')
 
-// Không cho sửa/xóa khoản chi đã có người trả
-await expectErr(A, 'delete_expense', { p_id: e1 }, 'Chặn xóa khoản chi đã có thanh toán')
+// Sửa khoản chi đã có thanh toán → số dư tự tính lại
+await call(A, 'save_expense', {
+  p_id: e1, p_group: gid, p_title: 'Ăn lẩu', p_amount: 330000, p_payer: mA, p_split_type: 'equal', p_note: '', p_date: null,
+  p_shares: [{ member_id: mA, share: 110000 }, { member_id: mB, share: 110000 }, { member_id: vC, share: 110000 }],
+})
+debts = await rows(A, 'debts', (x) => x.eq('group_id', gid))
+ok(owed(debts, mB, mA) === 30000, 'Sửa Ăn lẩu sau khi đã trả → B còn nợ A 30k (110 − 50 − 30)')
+await expectErr(A, 'delete_expense', { p_id: e1 }, 'Chặn xóa khoản chi nếu làm tiền đã trả vượt số nợ')
 
 // A ghi nhận C (ảo) đã trả hết → xác nhận luôn
 const p2 = await call(A, 'create_payment', { p_group: gid, p_from: vC, p_to: mA, p_mode: 'full', p_amount: 0, p_debt_ids: null, p_note: '' })
@@ -97,31 +103,30 @@ ok(p2.status === 'confirmed' && owed(debts, vC, mA) === 0, 'A ghi nhận C (ảo
 await expectErr(B, 'create_payment', { p_group: gid, p_from: vC, p_to: mA, p_mode: 'full', p_amount: 0, p_debt_ids: null, p_note: '' },
   'B không được ghi nhận thanh toán giữa người khác')
 
-// A trả B theo khoản đã chọn → B từ chối
-const dAB = debts.find((d) => d.from_member_id === mA && d.to_member_id === mB)
-const p3 = await call(A, 'create_payment', { p_group: gid, p_from: mA, p_to: mB, p_mode: 'selected', p_amount: 0, p_debt_ids: [dAB.id], p_note: '' })
-ok(p3.status === 'pending' && p3.amount === 50000, 'A trả B khoản Cafe 50k → chờ xác nhận')
-await call(B, 'respond_payment', { p_payment: p3.id, p_accept: false, p_note: '' })
+// B trả A theo khoản đã chọn → A từ chối
+const dBA = debts.find((d) => d.from_member_id === mB && d.to_member_id === mA)
+const p3 = await call(B, 'create_payment', { p_group: gid, p_from: mB, p_to: mA, p_mode: 'selected', p_amount: 0, p_debt_ids: [dBA.id], p_note: '' })
+ok(p3.status === 'pending' && p3.amount === 30000, 'B trả A khoản Ăn lẩu (còn 30k) → chờ xác nhận')
+await call(A, 'respond_payment', { p_payment: p3.id, p_accept: false, p_note: '' })
 debts = await rows(A, 'debts', (x) => x.eq('group_id', gid))
-ok(owed(debts, mA, mB) === 50000, 'B từ chối → A vẫn nợ B 50k')
+ok(owed(debts, mB, mA) === 30000, 'A từ chối → B vẫn nợ A 30k')
 
-// Sửa khoản chi chưa ai trả
+// Sửa khoản Cafe
 await call(B, 'save_expense', {
   p_id: e2, p_group: gid, p_title: 'Cafe sửa', p_amount: 80000, p_payer: mB, p_split_type: 'equal', p_note: '', p_date: '2026-12-01',
   p_shares: [{ member_id: mA, share: 40000 }, { member_id: mB, share: 40000 }],
 })
 debts = await rows(A, 'debts', (x) => x.eq('group_id', gid))
-ok(owed(debts, mA, mB) === 40000, 'Sửa khoản Cafe → A nợ B còn 40k')
+ok(owed(debts, mB, mA) === 40000 && owed(debts, mA, mB) === 0, 'Sửa Cafe → B nợ A 40k (110 − 40 − 30)')
 
 // Rời nhóm khi còn nợ
 await expectErr(B, 'leave_group', { p_group: gid }, 'B còn nợ → không rời nhóm được')
 await expectErr(B, 'delete_group', { p_group: gid }, 'B không phải chủ nhóm → không xóa nhóm được')
 
-// B trả nốt, A xác nhận; A trả B, B xác nhận → B rời nhóm
+// B trả nốt, A xác nhận → B rời nhóm
 const p4 = await call(B, 'create_payment', { p_group: gid, p_from: mB, p_to: mA, p_mode: 'full', p_amount: 0, p_debt_ids: null, p_note: '' })
+ok(p4.amount === 40000, 'Trả hết = đúng số dư ròng 40k')
 await call(A, 'respond_payment', { p_payment: p4.id, p_accept: true, p_note: '' })
-const p5 = await call(B, 'create_payment', { p_group: gid, p_from: mA, p_to: mB, p_mode: 'full', p_amount: 0, p_debt_ids: null, p_note: '' })
-ok(p5.status === 'confirmed', 'B ghi nhận đã nhận tiền từ A → xác nhận ngay')
 debts = await rows(A, 'debts', (x) => x.eq('group_id', gid))
 ok(debts.every((d) => d.paid_amount === d.amount), 'Toàn nhóm hết nợ')
 await call(B, 'leave_group', { p_group: gid })

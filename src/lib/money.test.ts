@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Debt } from '@/data/types'
-import { fmt, moneyInput, parseMoney, remain, splitEqual, sumPairs } from './money'
+import type { Debt, Payment } from '@/data/types'
+import { fmt, moneyInput, netOf, offsetOf, pairLedgers, parseMoney, remain, splitEqual, sumPairs } from './money'
 
 
 describe('parseMoney', () => {
@@ -76,5 +76,30 @@ describe('sumPairs', () => {
       { from: 'a', to: 'b', total: 130 },
       { from: 'b', to: 'a', total: 40 },
     ])
+  })
+})
+
+describe('pairLedgers / offsetOf / netOf', () => {
+  const pay = (from: string, to: string, amount: number, status: Payment['status'] = 'confirmed') =>
+    ({ from_member_id: from, to_member_id: to, amount, status })
+  // Kịch bản thật: L (C Lê) nợ H 299 + 28 + 16, H nợ L 124 + 57
+  const debts = [debt('L', 'H', 299), debt('H', 'L', 124), debt('L', 'H', 28), debt('L', 'H', 16), debt('H', 'L', 57)]
+
+  it('gộp 2 chiều vào 1 cặp, tự bù trừ', () => {
+    const [l] = pairLedgers(debts, [])
+    expect(l).toEqual({ a: 'H', b: 'L', aOwes: 181, bOwes: 343, aPaid: 0, bPaid: 0 })
+    expect(offsetOf(l)).toBe(181)
+    expect(netOf(l)).toBe(-162) // L còn nợ H 162
+  })
+
+  it('trả đủ số ròng → về 0; chỉ tính thanh toán đã xác nhận', () => {
+    const [l] = pairLedgers(debts, [pay('L', 'H', 162), pay('L', 'H', 999, 'pending'), pay('L', 'H', 5, 'rejected')])
+    expect(l.bPaid).toBe(162)
+    expect(netOf(l)).toBe(0)
+  })
+
+  it('trả dư → số dư đảo chiều', () => {
+    const [l] = pairLedgers([debt('a', 'b', 100)], [pay('a', 'b', 130)])
+    expect(netOf(l)).toBe(-30) // b nợ lại a 30
   })
 })

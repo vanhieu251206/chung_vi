@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth'
 import { trackEvent } from '@/lib/analytics'
 import { Sheet, useToast } from '@/components/ui/base'
 import { bankName } from '@/lib/bank'
-import { fmt } from '@/lib/money'
+import { fmt, netOf, offsetOf, pairLedgers } from '@/lib/money'
 import { fmtDate, todayISO } from '@/lib/date'
 import { inviteLink } from '@/lib/link'
 
@@ -58,6 +58,18 @@ export function settleText(data: GroupData, v: View, withBank: boolean, link: st
           : []
       })
       if (banks.length) L.push('', 'Tài khoản nhận:', ...banks)
+    }
+  }
+  // Ghi rõ phần nợ hai chiều đã tự cấn nhau
+  const offsets = pairLedgers(data.debts, data.payments).filter((l) => offsetOf(l) > 0)
+  if (offsets.length) {
+    L.push('', 'Bù trừ hai chiều (đã cấn tự động):')
+    for (const l of offsets) {
+      const n = netOf(l)
+      const paid = l.aPaid + l.bPaid
+      L.push(`• ${name(l.a)} nợ ${name(l.b)} ${fmt(l.aOwes)}, ${name(l.b)} nợ ${name(l.a)} ${fmt(l.bOwes)} → cấn ${fmt(offsetOf(l))}`
+        + (paid ? `, đã trả ${fmt(paid)}` : '')
+        + (n > 0 ? `, còn ${name(l.a)} → ${name(l.b)} ${fmt(n)}` : n < 0 ? `, còn ${name(l.b)} → ${name(l.a)} ${fmt(-n)}` : ', đã cân'))
     }
   }
   L.push('', `Xem chi tiết, quét VietQR và báo đã trả trên Chung Ví: ${link}`)

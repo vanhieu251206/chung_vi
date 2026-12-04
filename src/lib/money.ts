@@ -1,4 +1,4 @@
-import type { Debt } from '@/data/types'
+import type { Debt, Payment } from '@/data/types'
 
 export const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(Math.round(n)) + 'đ'
 
@@ -46,3 +46,35 @@ export function sumPairs(debts: Debt[]): { from: string; to: string; total: numb
   }
   return [...map.values()].sort((a, b) => b.total - a.total)
 }
+
+/** Sổ cái giữa 1 cặp a–b: nợ gốc 2 chiều (chưa trừ gì) + tiền đã trả 2 chiều (thanh toán đã xác nhận) */
+export interface PairLedger { a: string; b: string; aOwes: number; bOwes: number; aPaid: number; bPaid: number }
+
+export function pairLedgers(
+  debts: Pick<Debt, 'from_member_id' | 'to_member_id' | 'amount'>[],
+  payments: Pick<Payment, 'from_member_id' | 'to_member_id' | 'amount' | 'status'>[],
+): PairLedger[] {
+  const map = new Map<string, PairLedger>()
+  const get = (x: string, y: string) => {
+    const [a, b] = x < y ? [x, y] : [y, x]
+    const k = a + '|' + b
+    let l = map.get(k)
+    if (!l) map.set(k, (l = { a, b, aOwes: 0, bOwes: 0, aPaid: 0, bPaid: 0 }))
+    return l
+  }
+  for (const d of debts) {
+    const l = get(d.from_member_id, d.to_member_id)
+    if (d.from_member_id === l.a) l.aOwes += d.amount; else l.bOwes += d.amount
+  }
+  for (const p of payments) {
+    if (p.status !== 'confirmed') continue
+    const l = get(p.from_member_id, p.to_member_id)
+    if (p.from_member_id === l.a) l.aPaid += p.amount; else l.bPaid += p.amount
+  }
+  return [...map.values()]
+}
+
+/** Phần nợ hai chiều được cấn nhau (tự bù trừ) */
+export const offsetOf = (l: PairLedger) => Math.min(l.aOwes, l.bOwes)
+/** Số dư ròng: > 0 → a còn nợ b; < 0 → b còn nợ a */
+export const netOf = (l: PairLedger) => l.aOwes - l.bOwes - l.aPaid + l.bPaid

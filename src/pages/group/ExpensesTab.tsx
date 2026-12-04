@@ -9,7 +9,7 @@ import { Row, Signed, Sub } from '@/components/ui/rows'
 import { fmt, remain } from '@/lib/money'
 import { fmtDate } from '@/lib/date'
 import type { Expense } from '@/data/types'
-import { type View, Note } from './shared'
+import type { View } from './shared'
 
 /* ------------------------------ Khoản chi ------------------------------ */
 export function ExpensesTab({ data, v, reload }: { data: GroupData; v: View; reload: () => void }) {
@@ -64,7 +64,6 @@ function ExpenseSheet({ data, v, expense, onClose, reload }:
   const e = expense
   const shares = e ? data.shares.filter((s) => s.expense_id === e.id) : []
   const debts = e ? data.debts.filter((d) => d.expense_id === e.id) : []
-  const locked = debts.some((d) => d.paid_amount > 0)
   const del = async () => {
     if (!e || !(await dialog.confirm({ title: 'Xóa khoản chi?', text: e.title, ok: 'Xóa', danger: true }))) return
     run(async () => { await rpc('delete_expense', { p_id: e.id }); onClose(); reload() }, 'Đã xóa')
@@ -91,7 +90,7 @@ function ExpenseSheet({ data, v, expense, onClose, reload }:
                   <div className="tabular font-semibold text-black dark:text-white">{fmt(s.share)}</div>
                   {s.member_id === e.payer_member_id && <div className="text-[12px] opacity-50">người trả</div>}
                   {d && (remain(d) === 0
-                    ? <div className="text-[12px] text-primary">đã trả</div>
+                    ? <div className="text-[12px] text-primary">đã xong</div>
                     : d.paid_amount > 0 ? <div className="text-[12px] text-amber-600">còn {fmt(remain(d))}</div> : null)}
                 </div>}
               />
@@ -99,13 +98,12 @@ function ExpenseSheet({ data, v, expense, onClose, reload }:
           })}
         </List>
         {v.me && <>
-          {locked && <Note>Đã có người thanh toán nên không thể sửa / xóa.</Note>}
           <Block className="grid grid-cols-2 gap-3">
-            <Button large rounded tonal disabled={locked}
+            <Button large rounded tonal
               onClick={() => { onClose(); nav(`/g/${data.group.id}/expense/${e.id}`) }}>
               <Pencil className="mr-1.5 h-4 w-4" />Sửa
             </Button>
-            <Button large rounded tonal disabled={locked || busy} onClick={del}
+            <Button large rounded tonal disabled={busy} onClick={del}
               className="!bg-red-500/10 !text-red-500">
               <Trash2 className="mr-1.5 h-4 w-4" />Xóa
             </Button>

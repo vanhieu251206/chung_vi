@@ -136,7 +136,7 @@ test.describe('Khoản chi', () => {
     expect(await owed(A, gid, 'B', 'A')).toBe(0)
   })
 
-  test('đã có người trả một phần → không cho sửa / xóa khoản chi', async ({ page }) => {
+  test('đã có người trả một phần → vẫn sửa được; chỉ chặn xóa nếu làm tiền đã trả vượt số nợ', async ({ page }) => {
     const A = await createUser('A')
     const B = await createUser('B')
     const { gid } = await setupGroup(A, [B])
@@ -148,10 +148,9 @@ test.describe('Khoản chi', () => {
     await login(page, A)
     await page.goto(`./#/g/${gid}`)
     await button(page, /Đã trả/, false).click()
-    await expect(visible(page, 'Đã có người thanh toán nên không thể sửa / xóa.')).toBeVisible()
-    await expect(button(page, 'Sửa')).toBeDisabled()
-    await expect(button(page, 'Xóa')).toBeDisabled()
-    // API cũng phải chặn
+    await expect(button(page, 'Sửa')).toBeEnabled()
+    await expect(button(page, 'Xóa')).toBeEnabled()
+    // Xóa khoản duy nhất → B đã trả 10k mà không còn nợ gì → server chặn
     const { error } = await A.client.rpc('delete_expense', { p_id: (await A.client.from('expenses').select('id').eq('group_id', gid)).data![0].id })
     expect(error).not.toBeNull()
   })

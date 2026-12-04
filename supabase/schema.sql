@@ -360,6 +360,48 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
+-- SỐ DƯ THEO CẶP (tự bù trừ hai chiều)
+-- debts.paid_amount KHÔNG cộng dồn mà luôn được tính lại từ số dư giữa 2 người:
+--   phần "đã xong" của x với y = x đã trả y + y nợ x − y đã trả x
+-- rồi phủ dần lên các khoản x nợ y theo thứ tự cũ → mới. Nhờ vậy nợ 2 chiều tự cấn nhau,
+-- khoản chi sửa/xoá được bất cứ lúc nào (số dư tính lại từ đầu).
+-- ---------------------------------------------------------------------
+create or replace function public._recalc_pair(g uuid, a uuid, b uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare x uuid; y uuid; credit bigint; d record; take bigint;
+begin
+  if a is null or b is null or a = b then return; end if;
+  foreach x in array array[a, b] loop
+    y := case when x = a then b else a end;
+    credit := coalesce((select sum(amount) from payments where group_id = g and from_member_id = x and to_member_id = y and status = 'confirmed'), 0)
+            + coalesce((select sum(amount) from debts where group_id = g and from_member_id = y and to_member_id = x), 0)
+            - coalesce((select sum(amount) from payments where group_id = g and from_member_id = y and to_member_id = x and status = 'confirmed'), 0);
+    if credit < 0 then
+      raise exception 'Số tiền % đã trả cho % sẽ vượt quá số nợ giữa hai người — hãy kiểm tra lại khoản chi',
+        (select display_name from members where id = y), (select display_name from members where id = x);
+    end if;
+    for d in select id, amount from debts where group_id = g and from_member_id = x and to_member_id = y
+             order by created_at, id for update loop
+      take := least(credit, d.amount);
+      update debts set paid_amount = take where id = d.id and paid_amount <> take;
+      credit := credit - take;
+    end loop;
+  end loop;
+end $$;
+
+create or replace function public._recalc_group(g uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare r record;
+begin
+  for r in select distinct least(from_member_id, to_member_id) a, greatest(from_member_id, to_member_id) b
+           from debts where group_id = g union
+           select distinct least(from_member_id, to_member_id), greatest(from_member_id, to_member_id)
+           from payments where group_id = g and status = 'confirmed' loop
+    perform _recalc_pair(g, r.a, r.b);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------------
 -- RPC: KHOẢN CHI
 -- p_shares: [{"member_id": "...", "share": 12345}, ...]  (tổng = p_amount)
 -- ---------------------------------------------------------------------
@@ -390,8 +432,6 @@ begin
   else
     e := p_id;
     if not exists (select 1 from expenses where id = e and group_id = p_group) then raise exception 'Không tìm thấy khoản chi'; end if;
-    if exists (select 1 from debts where expense_id = e and paid_amount > 0) then
-      raise exception 'Khoản chi đã có người thanh toán, không thể sửa'; end if;
     update expenses set title = trim(p_title), amount = p_amount, payer_member_id = p_payer, split_type = p_split_type,
       note = coalesce(p_note, ''), expense_date = coalesce(p_date, current_date) where id = e;
     delete from expense_shares where expense_id = e;
@@ -404,6 +444,7 @@ begin
       insert into debts(group_id, expense_id, from_member_id, to_member_id, amount) values (p_group, e, s.mid, p_payer, s.sh);
     end if;
   end loop;
+  perform _recalc_group(p_group);
 
   perform _log(p_group, case when is_new then 'expense_created' else 'expense_updated' end,
     _my_name() || case when is_new then ' thêm khoản chi: ' else ' sửa khoản chi: ' end || trim(p_title), p_amount);
@@ -417,36 +458,21 @@ begin
   select * into ex from expenses where id = p_id;
   if ex.id is null then raise exception 'Không tìm thấy khoản chi'; end if;
   perform _require_member(ex.group_id);
-  if exists (select 1 from debts where expense_id = p_id and paid_amount > 0) then
-    raise exception 'Khoản chi đã có người thanh toán, không thể xóa'; end if;
   delete from expenses where id = p_id;
+  perform _recalc_group(ex.group_id);
   perform _log(ex.group_id, 'expense_deleted', _my_name() || ' xóa khoản chi: ' || ex.title, ex.amount);
 end $$;
 
 -- ---------------------------------------------------------------------
 -- RPC: THANH TOÁN
 -- ---------------------------------------------------------------------
--- Áp tiền vào các khoản nợ: ưu tiên debt_ids đã chọn, phần dư trả khoản cũ nhất
+-- Xác nhận khoản thanh toán rồi tính lại số dư của cặp (tiền trừ dần vào khoản cũ nhất)
 create or replace function public._apply_payment(p_payment uuid)
 returns void language plpgsql security definer set search_path = public as $$
-declare p payments; d record; left_amt bigint; take bigint;
+declare p payments;
 begin
-  select * into p from payments where id = p_payment for update;
-  left_amt := p.amount;
-  for d in
-    select id, amount - paid_amount as remain from debts
-    where group_id = p.group_id and from_member_id = p.from_member_id and to_member_id = p.to_member_id
-      and paid_amount < amount
-    order by (case when p.debt_ids is not null and id = any(p.debt_ids) then 0 else 1 end), created_at
-    for update
-  loop
-    exit when left_amt <= 0;
-    take := least(left_amt, d.remain);
-    update debts set paid_amount = paid_amount + take where id = d.id;
-    insert into payment_allocations(payment_id, debt_id, amount) values (p.id, d.id, take);
-    left_amt := left_amt - take;
-  end loop;
-  update payments set status = 'confirmed', resolved_at = now(), amount = p.amount - left_amt where id = p.id;
+  update payments set status = 'confirmed', resolved_at = now() where id = p_payment returning * into p;
+  perform _recalc_pair(p.group_id, p.from_member_id, p.to_member_id);
 end $$;
 
 create or replace function public.create_payment(

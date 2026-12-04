@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Block, Button, List, Page } from 'konsta/react'
 import { KeyRound, Mail, ShieldCheck, UserRound } from 'lucide-react'
-import { errMsg, inAppBrowser, signInWithGoogle, supabase, takeOAuthError } from '../supabase'
-import { ListInput, useAction, useDialog, useToast } from '../components/ui'
-import { MINT_BG } from '../components/rows'
+import { errMsg, inAppBrowser, signInWithGoogle, supabase, takeOAuthError } from '@/lib/supabase'
+import { ListInput, useAction, useDialog, useToast } from '@/components/ui/base'
+import { MINT_BG } from '@/components/ui/rows'
 
 const GoogleLogo = () => (
   <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden>

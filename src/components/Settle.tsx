@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Block, Button } from 'konsta/react'
 import { Copy, Share2 } from 'lucide-react'
-import type { GroupData, useGroupView } from '../data'
-import { useAuth } from '../auth'
-import { trackEvent } from '../analytics'
-import { Sheet, useToast } from './ui'
-import { bankName, fmt, fmtDate, inviteLink, todayISO } from '../utils'
+import type { GroupData, useGroupView } from '@/data/group'
+import { useAuth } from '@/lib/auth'
+import { trackEvent } from '@/lib/analytics'
+import { Sheet, useToast } from '@/components/ui/base'
+import { bankName } from '@/lib/bank'
+import { fmt } from '@/lib/money'
+import { fmtDate, todayISO } from '@/lib/date'
+import { inviteLink } from '@/lib/link'
 
 type View = NonNullable<ReturnType<typeof useGroupView>>
 

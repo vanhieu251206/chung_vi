@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Block, Button, Page, Radio } from 'konsta/react'
-import { errMsg, rpc } from '../supabase'
-import { Avatar, Loading, useAction, Wrap } from '../components/ui'
-import { MintTop, Row, Sub, WhiteCard, WhiteSheet } from '../components/rows'
+import { errMsg, rpc } from '@/lib/supabase'
+import { Avatar, Loading, useAction, Wrap } from '@/components/ui/base'
+import { MintTop, Row, Sub, WhiteCard, WhiteSheet } from '@/components/ui/rows'
 
 interface Preview {
   id: string

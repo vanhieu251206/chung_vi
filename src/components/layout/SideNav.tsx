@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, ChartColumn, House, Plus, Ticket, UserRound, Wallet } from 'lucide-react'
-import { useIsAdmin } from '../analytics'
-import { useAuth } from '../auth'
-import { useMyGroups } from '../data'
-import { Avatar, Money } from './ui'
+import { useIsAdmin } from '@/lib/analytics'
+import { useAuth } from '@/lib/auth'
+import { useMyGroups } from '@/data/me'
+import { Avatar, Money } from '@/components/ui/base'
 
 /** Sidebar cho tablet / máy tính (≥ 768px) — thay cho thanh tab dưới đáy */
 export default function SideNav() {

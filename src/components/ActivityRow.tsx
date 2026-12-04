@@ -1,7 +1,7 @@
 import { Ban, CircleCheck, CircleX, Clock, DoorOpen, Hand, Pencil, ReceiptText, Sparkles, Trash2, UserRound } from 'lucide-react'
-import type { Activity } from '../types'
-import { timeAgo } from '../utils'
-import { Money } from './ui'
+import type { Activity } from '@/data/types'
+import { timeAgo } from '@/lib/date'
+import { Money } from '@/components/ui/base'
 
 const ACT: Record<string, [typeof Sparkles, string]> = {
   group_created: [Sparkles, 'text-violet-500 bg-violet-500/10'],

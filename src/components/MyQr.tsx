@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Block, Button } from 'konsta/react'
 import { Copy, Landmark, Share2 } from 'lucide-react'
-import { useAuth } from '../auth'
-import { trackEvent } from '../analytics'
-import { Sheet, useToast } from './ui'
-import { bankName, fmt, moneyInput, parseMoney, vietQrUrl } from '../utils'
+import { useAuth } from '@/lib/auth'
+import { trackEvent } from '@/lib/analytics'
+import { Sheet, useToast } from '@/components/ui/base'
+import { bankName, vietQrUrl } from '@/lib/bank'
+import { fmt, moneyInput, parseMoney } from '@/lib/money'
 
 /** Sheet "Mã QR nhận tiền của tôi": VietQR từ tài khoản ngân hàng trong hồ sơ, có thể kèm số tiền */
 export function MyQrSheet({ opened, onClose }: { opened: boolean; onClose: () => void }) {

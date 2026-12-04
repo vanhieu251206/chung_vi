@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { consumeOAuthRedirect, supabase } from './supabase'
-import type { Profile } from './types'
+import { consumeOAuthRedirect, supabase } from '@/lib/supabase'
+import type { Profile } from '@/data/types'
 
 interface AuthCtx {
   session: Session | null

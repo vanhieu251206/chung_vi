@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bell, ChevronLeft, HandCoins, House, Plus, ReceiptText, Ticket, UserRound, UsersRound, Wallet } from 'lucide-react'
-import { useMyGroups } from '../data'
-import { Sheet, useToast } from './ui'
-import { GroupRow } from './rows'
+import { useMyGroups } from '@/data/me'
+import { Sheet, useToast } from '@/components/ui/base'
+import { GroupRow } from '@/components/ui/rows'
 
 export type TabKey = 'home' | 'debts' | 'activity' | 'me'
 const LAST_KEY = 'chungvi.lastGroup'

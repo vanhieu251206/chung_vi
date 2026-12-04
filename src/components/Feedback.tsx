@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Block, Button } from 'konsta/react'
-import { rpc } from '../supabase'
-import { Sheet, useAction } from './ui'
+import { rpc } from '@/lib/supabase'
+import { Sheet, useAction } from '@/components/ui/base'
 
 const KINDS = [['bug', 'Báo lỗi'], ['idea', 'Góp ý tính năng'], ['other', 'Khác']] as const
 type Kind = (typeof KINDS)[number][0]

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from './supabase'
+import { supabase } from '@/lib/supabase'
 
 /* Số liệu sử dụng: chỉ đếm (mở app theo ngày, nguồn đăng ký, lời mời) — không gửi nội dung khoản chi. */
 

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import type { MyGroupSummary, Person } from '../data'
+import type { MyGroupSummary, Person } from '@/data/me'
 import { Page } from 'konsta/react'
-import { Avatar, Loading, Money, Wrap } from './ui'
+import { Avatar, Loading, Money, Wrap } from '@/components/ui/base'
 
 const HID = <span className="tracking-widest">••••</span>
 

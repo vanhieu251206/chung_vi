@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { Page } from 'konsta/react'
-import { useAuth } from '../auth'
-import { MintTop, WhiteSheet } from '../components/rows'
-import { useGoBack, Wrap } from '../components/ui'
+import { useAuth } from '@/lib/auth'
+import { MintTop, WhiteSheet } from '@/components/ui/rows'
+import { useGoBack, Wrap } from '@/components/ui/base'
 
 const CONTACT = 'vanhieu25122006@gmail.com'
 const UPDATED = '04/12/2026'

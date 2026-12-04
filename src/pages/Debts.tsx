@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Page } from 'konsta/react'
 import { PartyPopper } from 'lucide-react'
-import { useMyGroups, type Person } from '../data'
-import { MainTabbar } from '../components/Tabbar'
-import { HIDE_KEY } from '../utils'
-import { MintTop, Panel, PanelSheet, PersonRow, Row, Signed, WhiteCard } from '../components/rows'
-import { Avatar, Empty, Loading, Money, PageTitle, Sheet, Wrap } from '../components/ui'
+import { useMyGroups, type Person } from '@/data/me'
+import { MainTabbar } from '@/components/layout/Tabbar'
+import { HIDE_KEY } from '@/lib/money'
+import { MintTop, Panel, PanelSheet, PersonRow, Row, Signed, WhiteCard } from '@/components/ui/rows'
+import { Avatar, Empty, Loading, Money, PageTitle, Sheet, Wrap } from '@/components/ui/base'
 
 /** Tab Công nợ: gộp số dư theo từng người qua mọi nhóm */
 export default function DebtsPage() {

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import NumberFlow from '@number-flow/react'
 import { BlockTitle, Dialog, DialogButton, ListInput as KListInput, NavbarBackLink, Preloader, Sheet as KSheet } from 'konsta/react'
 import { CircleAlert, CircleCheck, X } from 'lucide-react'
-import { errMsg } from '../supabase'
+import { errMsg } from '@/lib/supabase'
 
 /* ---------------- Responsive ---------------- */
 /** Breakpoint giống Tailwind: md 768 (tablet), lg 1024, xl 1280 */

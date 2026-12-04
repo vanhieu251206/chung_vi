@@ -27,5 +27,33 @@ export function vietQrUrl(bin: string, acc: string, holder: string | null, amoun
   if (amount > 0) q.set('amount', String(amount))
   if (info) q.set('addInfo', info)
   if (holder) q.set('accountName', holder)
-  return `https://img.vietqr.io/image/${bin}-${encodeURIComponent(acc)}-compact2.png?${q}`
+  // Gọi thẳng .svg: link .png chuyển hướng 301 không kèm CORS → fetch() bị chặn
+  return `https://img.vietqr.io/image/${bin}-${encodeURIComponent(acc)}-compact2.svg?${q}`
+}
+
+/** Nạp ảnh QR (SVG) thành <img> dùng được với canvas */
+export async function loadQrImage(url: string): Promise<HTMLImageElement> {
+  const blob = await fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error('QR'))))
+  const src = URL.createObjectURL(blob)
+  try {
+    const img = new Image()
+    img.src = src
+    await img.decode()
+    return img
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(src), 0)
+  }
+}
+
+/** Ảnh QR dạng PNG để chia sẻ (Zalo không hiện file SVG) */
+export async function qrPngBlob(url: string, width = 720): Promise<Blob> {
+  const img = await loadQrImage(url)
+  const cv = document.createElement('canvas')
+  cv.width = width
+  cv.height = Math.round((width * (img.naturalHeight || 1)) / (img.naturalWidth || 1))
+  const c = cv.getContext('2d')!
+  c.fillStyle = '#fff'
+  c.fillRect(0, 0, cv.width, cv.height)
+  c.drawImage(img, 0, 0, cv.width, cv.height)
+  return new Promise((ok, fail) => cv.toBlob((b) => (b ? ok(b) : fail(new Error('QR'))), 'image/png'))
 }

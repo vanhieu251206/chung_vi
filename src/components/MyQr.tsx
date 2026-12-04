@@ -5,7 +5,7 @@ import { Copy, Landmark, Share2 } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { trackEvent } from '@/lib/analytics'
 import { Sheet, useToast } from '@/components/ui/base'
-import { bankName, vietQrUrl } from '@/lib/bank'
+import { bankName, qrPngBlob, vietQrUrl } from '@/lib/bank'
 import { fmt, moneyInput, parseMoney } from '@/lib/money'
 
 /** Sheet "Mã QR nhận tiền của tôi": VietQR từ tài khoản ngân hàng trong hồ sơ, có thể kèm số tiền */
@@ -40,8 +40,7 @@ export function MyQrSheet({ opened, onClose }: { opened: boolean; onClose: () =>
     if (!navigator.share) { await navigator.clipboard.writeText(text); return toast('Đã copy thông tin chuyển khoản') }
     try {
       // Ưu tiên gửi ảnh QR (Zalo hiện ảnh luôn); máy/trình duyệt không hỗ trợ file → gửi chữ + link ảnh
-      const blob = await fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject()))
-      const file = new File([blob], 'vietqr.png', { type: blob.type || 'image/png' })
+      const file = new File([await qrPngBlob(url)], 'vietqr.png', { type: 'image/png' })
       if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], text })
     } catch (e) {
       if ((e as Error)?.name === 'AbortError') return

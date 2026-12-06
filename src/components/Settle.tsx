@@ -62,7 +62,7 @@ export function settleReport(data: GroupData, v: View, withBank: boolean, link: 
 }
 
 /** Thông tin ngân hàng của 1 thành viên (nếu đã cài) */
-/** amount > 0 → QR điền sẵn số tiền + nội dung chuyển khoản */
+/** amount > 0 → QR điền sẵn số tiền */
 function bankOf(data: GroupData, v: View, id: string, amount = 0) {
   const m = v.byId[id]
   const pr = m?.user_id ? data.profiles[m.user_id] : null
@@ -70,7 +70,7 @@ function bankOf(data: GroupData, v: View, id: string, amount = 0) {
     ? {
       name: m.display_name,
       line: `${bankName(pr.bank_bin)} ${pr.bank_account_number}${pr.bank_account_name ? ` (${pr.bank_account_name})` : ''}`,
-      qr: vietQrUrl(pr.bank_bin, pr.bank_account_number, pr.bank_account_name, amount, amount ? `ChungVi ${data.group.name}`.slice(0, 50) : ''),
+      qr: vietQrUrl(pr.bank_bin, pr.bank_account_number, pr.bank_account_name, amount, ''), // nội dung để trống → app ngân hàng tự điền mặc định
     }
     : null
 }

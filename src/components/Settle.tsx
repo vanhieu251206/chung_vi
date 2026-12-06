@@ -48,7 +48,11 @@ export function settleReport(data: GroupData, v: View, withBank: boolean, link: 
       + (paid ? `, đã trả ${fmt(paid)}` : '')
       + (n > 0 ? `, còn ${name(l.a)} → ${name(l.b)} ${fmt(n)}` : n < 0 ? `, còn ${name(l.b)} → ${name(l.a)} ${fmt(-n)}` : ', đã cân')
   })
-  const banks = !withBank ? [] : [...new Set(pairs.map((p) => p.to))].flatMap((id) => bankOf(data, v, id) ?? [])
+  // Người nhận chỉ có 1 người chuyển → QR điền sẵn số tiền; nhiều người chuyển → để trống
+  const banks = !withBank ? [] : [...new Set(pairs.map((p) => p.to))].flatMap((id) => {
+    const inc = pairs.filter((p) => p.to === id)
+    return bankOf(data, v, id, inc.length === 1 ? inc[0].total : 0) ?? []
+  })
   return {
     group: data.group.name, date: fmtDate(todayISO()), total: v.totalSpent, count: data.expenses.length,
     transfers: pairs.map((p) => ({ from: name(p.from), to: name(p.to), amount: p.total })),
@@ -58,14 +62,15 @@ export function settleReport(data: GroupData, v: View, withBank: boolean, link: 
 }
 
 /** Thông tin ngân hàng của 1 thành viên (nếu đã cài) */
-function bankOf(data: GroupData, v: View, id: string) {
+/** amount > 0 → QR điền sẵn số tiền + nội dung chuyển khoản */
+function bankOf(data: GroupData, v: View, id: string, amount = 0) {
   const m = v.byId[id]
   const pr = m?.user_id ? data.profiles[m.user_id] : null
   return pr?.bank_bin && pr.bank_account_number
     ? {
       name: m.display_name,
       line: `${bankName(pr.bank_bin)} ${pr.bank_account_number}${pr.bank_account_name ? ` (${pr.bank_account_name})` : ''}`,
-      qr: vietQrUrl(pr.bank_bin, pr.bank_account_number, pr.bank_account_name, 0, ''),
+      qr: vietQrUrl(pr.bank_bin, pr.bank_account_number, pr.bank_account_name, amount, amount ? `ChungVi ${data.group.name}`.slice(0, 50) : ''),
     }
     : null
 }
@@ -76,7 +81,7 @@ export function pairReport(data: GroupData, v: View, me: string, other: string, 
   const s = pairStatement(me, other, data.debts, data.payments, data.expenses)
   const [from, to] = s.net > 0 ? [other, me] : [me, other]
   const amount = Math.abs(s.net)
-  const bank = withBank && amount ? bankOf(data, v, to) : null
+  const bank = withBank && amount ? bankOf(data, v, to, amount) : null
   const debtCount = s.lines.filter((l) => l.kind === 'debt').length
   return {
     group: data.group.name, date: fmtDate(todayISO()), total: 0, count: debtCount,

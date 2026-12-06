@@ -13,6 +13,14 @@ export interface SettleReport {
   offsets: string[]
   banks: { name: string; line: string; qr: string }[]
   link: string
+  /** Chốt sổ giữa 2 người: "Hiếu ↔ Lan" (vẽ dưới tên nhóm) */
+  subtitle?: string
+  /** Thay dòng "Tổng chi … · … khoản" */
+  headline?: string
+  /** Câu khi không ai nợ ai */
+  even?: string
+  /** Sao kê từng khoản; sign: + làm tăng nợ theo chiều kết quả, − làm giảm */
+  details?: { date: string; title: string; text: string; amount: number; sign: 1 | -1 }[]
 }
 
 const W = 1080
@@ -84,7 +92,8 @@ function draw(c: CanvasRenderingContext2D, r: SettleReport, qrs: (HTMLImageEleme
   // ---- Đầu trang (nền thương hiệu) ----
   c.font = font(64, 800)
   const titleLines = wrap(c, r.group, inner).slice(0, 2)
-  const headH = 236 + titleLines.length * 76
+  const subH = r.subtitle ? 56 : 0
+  const headH = 236 + titleLines.length * 76 + subH
   c.fillStyle = BRAND
   c.fillRect(0, 0, W, headH)
   c.fillStyle = 'rgba(255,255,255,.85)'
@@ -93,9 +102,13 @@ function draw(c: CanvasRenderingContext2D, r: SettleReport, qrs: (HTMLImageEleme
   c.fillStyle = '#fff'
   c.font = font(64, 800)
   titleLines.forEach((t, i) => c.fillText(t, PAD, 170 + i * 76))
+  if (r.subtitle) {
+    c.font = font(44, 700)
+    c.fillText(fit(c, r.subtitle, inner), PAD, 170 + titleLines.length * 76 + 6)
+  }
   c.font = font(34, 500)
   c.fillStyle = 'rgba(255,255,255,.92)'
-  c.fillText(`Tổng chi ${fmt(r.total)} · ${r.count} khoản`, PAD, 170 + titleLines.length * 76 + 4)
+  c.fillText(r.headline ?? `Tổng chi ${fmt(r.total)} · ${r.count} khoản`, PAD, 170 + titleLines.length * 76 + subH + 4)
   let y = headH + 72
 
   // ---- 1. Cần chuyển khoản ----
@@ -104,7 +117,7 @@ function draw(c: CanvasRenderingContext2D, r: SettleReport, qrs: (HTMLImageEleme
     c.fillStyle = BRAND
     c.font = font(44, 800)
     c.textAlign = 'center'
-    c.fillText('Mọi người đã cân 🎉', W / 2, y + 60)
+    c.fillText(r.even ?? 'Mọi người đã cân 🎉', W / 2, y + 60)
     c.fillStyle = MUTED
     c.font = font(30, 500)
     c.fillText('Không ai nợ ai', W / 2, y + 108)
@@ -132,6 +145,35 @@ function draw(c: CanvasRenderingContext2D, r: SettleReport, qrs: (HTMLImageEleme
       y += h + 20
     }
     y += 40
+  }
+
+  // ---- 1b. Sao kê từng khoản (chốt sổ giữa 2 người) ----
+  if (r.details?.length) {
+    y = section(c, 'Chi tiết', y) + 20
+    const rowH = 96
+    roundRect(c, PAD, y, inner, r.details.length * rowH + 24, 32, SOFT)
+    y += 12
+    r.details.forEach((d, i) => {
+      if (i) {
+        c.fillStyle = '#e5e7eb'
+        c.fillRect(PAD + 32, y, inner - 64, 2)
+      }
+      const amt = (d.sign > 0 ? '+' : '−') + fmt(d.amount)
+      c.font = font(34, 700)
+      c.fillStyle = d.sign > 0 ? INK : BRAND
+      c.textAlign = 'right'
+      c.fillText(amt, W - PAD - 32, y + 58)
+      const textW = inner - 64 - c.measureText(amt).width - 32
+      c.textAlign = 'left'
+      c.fillStyle = INK
+      c.font = font(32, 600)
+      c.fillText(fit(c, `${d.date} · ${d.title}`, textW), PAD + 32, y + 42)
+      c.fillStyle = MUTED
+      c.font = font(26, 500)
+      c.fillText(fit(c, d.text, textW), PAD + 32, y + 78)
+      y += rowH
+    })
+    y += 12 + 56
   }
 
   // ---- 2. Số dư từng người ----

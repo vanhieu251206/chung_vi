@@ -28,6 +28,32 @@ test.describe('MVP', () => {
     await expect(pre).not.toContainText('0123456789')
   })
 
+  test('Chốt sổ riêng giữa tôi và 1 người: sao kê từng khoản + còn lại ai chuyển ai', async ({ page }) => {
+    const A = await createUser('Settle' + test.info().project.name) // dùng lại tài khoản có sẵn (Confirm email đang bật)
+    const B = await createUser('B')
+    const C = await createUser('C')
+    const { gid, name } = await setupGroup(A, [B, C], 'Nhóm chốt riêng')
+    await addExpense(A, gid, 'Lẩu', 90000, A.name) // B, C mỗi người nợ A 30k
+    await addExpense(B, gid, 'Taxi', 30000, B.name, [A.name, B.name]) // A nợ B 15k
+    await login(page, A)
+    await page.goto(`./#/g/${gid}`)
+    await button(page, 'Chốt sổ').click()
+    await page.getByLabel('Chốt sổ với').selectOption({ label: `Riêng tôi ↔ ${B.name}` })
+    await expect(page.getByAltText('Ảnh báo cáo chốt sổ')).toBeVisible()
+    await expect(button(page, `Gửi ${B.name}`)).toBeVisible()
+    await page.locator('.k-segmented').getByText('Chữ', { exact: true }).click()
+
+    const pre = page.getByLabel('Nội dung chốt sổ')
+    await expect(pre).toContainText(`CHỐT SỔ "${name}" · ${A.name} ↔ ${B.name}`)
+    await expect(pre).toContainText(`Lẩu: ${B.name} nợ ${A.name} 30.000đ`)
+    await expect(pre).toContainText(`Taxi: ${A.name} nợ ${B.name} 15.000đ`)
+    await expect(pre).toContainText(`Còn lại: ${B.name} chuyển cho ${A.name} 15.000đ`)
+    await expect(pre).not.toContainText(`${C.name} nợ`)
+
+    await page.getByLabel('Chốt sổ với').selectOption({ label: 'Cả nhóm' })
+    await expect(pre).toContainText('Tổng chi: 120.000đ · 2 khoản')
+  })
+
   test('Chốt sổ từ trang chủ (1 nhóm) → mở thẳng sheet trong trang nhóm', async ({ page }) => {
     const A = await createUser('SettleHome' + test.info().project.name)
     const B = await createUser('B')

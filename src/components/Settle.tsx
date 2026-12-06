@@ -9,6 +9,7 @@ import { bankName, vietQrUrl } from '@/lib/bank'
 import { fmt, netOf, offsetOf, pairLedgers } from '@/lib/money'
 import { fmtDate, todayISO } from '@/lib/date'
 import { inviteLink } from '@/lib/link'
+import { pairStatement } from '@/lib/statement'
 import { settleImage, type SettleReport } from './settleImage'
 
 type View = NonNullable<ReturnType<typeof useGroupView>>
@@ -47,16 +48,7 @@ export function settleReport(data: GroupData, v: View, withBank: boolean, link: 
       + (paid ? `, đã trả ${fmt(paid)}` : '')
       + (n > 0 ? `, còn ${name(l.a)} → ${name(l.b)} ${fmt(n)}` : n < 0 ? `, còn ${name(l.b)} → ${name(l.a)} ${fmt(-n)}` : ', đã cân')
   })
-  const banks = !withBank ? [] : [...new Set(pairs.map((p) => p.to))].flatMap((id) => {
-    const pr = v.byId[id]?.user_id ? data.profiles[v.byId[id].user_id!] : null
-    return pr?.bank_bin && pr.bank_account_number
-      ? [{
-        name: name(id),
-        line: `${bankName(pr.bank_bin)} ${pr.bank_account_number}${pr.bank_account_name ? ` (${pr.bank_account_name})` : ''}`,
-        qr: vietQrUrl(pr.bank_bin, pr.bank_account_number, pr.bank_account_name, 0, ''),
-      }]
-      : []
-  })
+  const banks = !withBank ? [] : [...new Set(pairs.map((p) => p.to))].flatMap((id) => bankOf(data, v, id) ?? [])
   return {
     group: data.group.name, date: fmtDate(todayISO()), total: v.totalSpent, count: data.expenses.length,
     transfers: pairs.map((p) => ({ from: name(p.from), to: name(p.to), amount: p.total })),
@@ -65,9 +57,61 @@ export function settleReport(data: GroupData, v: View, withBank: boolean, link: 
   }
 }
 
+/** Thông tin ngân hàng của 1 thành viên (nếu đã cài) */
+function bankOf(data: GroupData, v: View, id: string) {
+  const m = v.byId[id]
+  const pr = m?.user_id ? data.profiles[m.user_id] : null
+  return pr?.bank_bin && pr.bank_account_number
+    ? {
+      name: m.display_name,
+      line: `${bankName(pr.bank_bin)} ${pr.bank_account_number}${pr.bank_account_name ? ` (${pr.bank_account_name})` : ''}`,
+      qr: vietQrUrl(pr.bank_bin, pr.bank_account_number, pr.bank_account_name, 0, ''),
+    }
+    : null
+}
+
+/** Chốt sổ giữa tôi (`me`) và một người (`other`) trong nhóm: sao kê từng khoản + kết quả ai chuyển cho ai */
+export function pairReport(data: GroupData, v: View, me: string, other: string, withBank: boolean, link: string): SettleReport {
+  const name = (id: string) => v.byId[id]?.display_name || '?'
+  const s = pairStatement(me, other, data.debts, data.payments, data.expenses)
+  const [from, to] = s.net > 0 ? [other, me] : [me, other]
+  const amount = Math.abs(s.net)
+  const bank = withBank && amount ? bankOf(data, v, to) : null
+  const debtCount = s.lines.filter((l) => l.kind === 'debt').length
+  return {
+    group: data.group.name, date: fmtDate(todayISO()), total: 0, count: debtCount,
+    subtitle: `${name(me)} ↔ ${name(other)}`,
+    headline: s.lines.length ? `${debtCount} khoản chung · ${s.lines.length - debtCount} lần đã trả` : 'Chưa có khoản nào giữa hai người',
+    even: 'Hai bạn đã cân 🎉',
+    transfers: amount ? [{ from: name(from), to: name(to), amount }] : [],
+    balances: [],
+    // Dấu theo chiều kết quả: khoản làm tăng số "from phải trả to" là +
+    details: s.lines.map((l) => ({
+      date: fmtDate(l.date).slice(0, 5), title: l.title,
+      text: l.kind === 'debt' ? `${name(l.from)} nợ ${name(l.to)}` : `${name(l.from)} đã trả ${name(l.to)}`,
+      amount: l.amount,
+      sign: (s.net >= 0 ? l.delta : -l.delta) > 0 ? 1 : -1,
+    })),
+    offsets: [], banks: bank ? [bank] : [], link,
+  }
+}
+
 /** Nội dung chốt sổ dạng tin nhắn để dán vào nhóm Zalo */
 export function settleText(r: SettleReport) {
   const signed = (n: number) => (n > 0 ? '+' : '−') + fmt(Math.abs(n))
+  if (r.details) {
+    const L = [`📒 CHỐT SỔ "${r.group}" · ${r.subtitle} · ${r.date}`, '']
+    if (r.details.length) {
+      L.push('Chi tiết:')
+      for (const d of r.details) L.push(`• ${d.date} ${d.title}: ${d.text} ${fmt(d.amount)}`)
+      L.push('')
+    } else L.push(r.headline || '', '')
+    const t = r.transfers[0]
+    L.push(t ? `👉 Còn lại: ${t.from} chuyển cho ${t.to} ${fmt(t.amount)}` : r.even || '')
+    if (r.banks.length) L.push('', ...r.banks.map((b) => `Tài khoản nhận: ${b.name} · ${b.line}`))
+    L.push('', `Xem chi tiết, quét VietQR và báo đã trả trên Chung Ví: ${r.link}`)
+    return L.join('\n')
+  }
   const L: string[] = [`📒 CHỐT SỔ "${r.group}" · ${r.date}`, `Tổng chi: ${fmt(r.total)} · ${r.count} khoản`, '']
   if (!r.transfers.length) {
     L.push('Mọi người đã cân, không ai nợ ai 🎉')
@@ -89,11 +133,25 @@ export function SettleSheet({ data, v, opened, onClose }: { data: GroupData; v: 
   const { session } = useAuth()
   const [withBank, setWithBank] = useState(true)
   const [mode, setMode] = useState<'image' | 'text'>('image')
+  // '' = cả nhóm; id thành viên = chốt sổ giữa tôi và người đó
+  const [withId, setWithId] = useState('')
+  const me = v.me?.id
+  // Người có công nợ/đã trả với tôi lên trước, rồi các thành viên đang hoạt động còn lại
+  const others = useMemo(() => {
+    if (!me) return []
+    const touched = new Set<string>()
+    for (const d of data.debts) if (d.from_member_id === me || d.to_member_id === me) touched.add(d.from_member_id === me ? d.to_member_id : d.from_member_id)
+    for (const p of data.payments) if (p.status === 'confirmed' && (p.from_member_id === me || p.to_member_id === me)) touched.add(p.from_member_id === me ? p.to_member_id : p.from_member_id)
+    return data.members
+      .filter((m) => m.id !== me && (m.active || touched.has(m.id)))
+      .sort((a, b) => Number(touched.has(b.id)) - Number(touched.has(a.id)) || a.display_name.localeCompare(b.display_name, 'vi'))
+  }, [data, me])
+  const other = others.find((m) => m.id === withId)
   const [img, setImg] = useState<{ blob: Blob; url: string } | null>(null)
-  const report = useMemo(
-    () => settleReport(data, v, withBank, inviteLink(data.group.invite_code, session?.user.id)),
-    [data, v, withBank, session],
-  )
+  const report = useMemo(() => {
+    const link = inviteLink(data.group.invite_code, session?.user.id)
+    return me && other ? pairReport(data, v, me, other.id, withBank, link) : settleReport(data, v, withBank, link)
+  }, [data, v, withBank, session, me, other])
   const text = useMemo(() => settleText(report), [report])
 
   // Vẽ lại ảnh khi mở sheet ở chế độ ảnh hoặc dữ liệu đổi
@@ -109,7 +167,8 @@ export function SettleSheet({ data, v, opened, onClose }: { data: GroupData; v: 
     return () => { alive = false; if (url) URL.revokeObjectURL(url) }
   }, [opened, mode, report, toast])
 
-  const fileName = `chot-so-${data.group.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}.png`
+  const slug = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()
+  const fileName = `chot-so-${slug(data.group.name)}${other ? '-' + slug(other.display_name) : ''}.png`
   const download = () => {
     if (!img) return
     const a = document.createElement('a')
@@ -150,6 +209,16 @@ export function SettleSheet({ data, v, opened, onClose }: { data: GroupData; v: 
         </Segmented>
       </Block>
       <div className="px-4 pt-1">
+        {others.length > 0 && (
+          <label className="mb-3 flex items-center gap-2.5 text-[14px]">
+            <span className="shrink-0 opacity-70">Chốt sổ với</span>
+            <select aria-label="Chốt sổ với" value={withId} onChange={(e) => setWithId(e.target.value)}
+              className="min-w-0 flex-1 rounded-xl bg-black/[.04] px-3 py-2 text-[15px] font-medium dark:bg-white/[.06]">
+              <option value="">Cả nhóm</option>
+              {others.map((m) => <option key={m.id} value={m.id}>Riêng tôi ↔ {m.display_name}</option>)}
+            </select>
+          </label>
+        )}
         {mode === 'image'
           ? <div className="flex max-h-[50vh] justify-center overflow-auto rounded-2xl bg-black/[.04] p-3 dark:bg-white/[.06]">
             {img ? <img src={img.url} alt="Ảnh báo cáo chốt sổ" className="h-auto w-full max-w-[360px] self-start rounded-xl shadow-sm" />
@@ -168,7 +237,7 @@ export function SettleSheet({ data, v, opened, onClose }: { data: GroupData; v: 
         {mode === 'image'
           ? <Button large rounded tonal disabled={!img} onClick={download}><Download className="mr-1.5 h-4 w-4" />Tải ảnh</Button>
           : <Button large rounded tonal onClick={copy}><Copy className="mr-1.5 h-4 w-4" />Copy</Button>}
-        <Button large rounded disabled={mode === 'image' && !img} onClick={share}><Share2 className="mr-1.5 h-4 w-4" />Gửi nhóm Zalo</Button>
+        <Button large rounded disabled={mode === 'image' && !img} onClick={share}><Share2 className="mr-1.5 h-4 w-4" />{other ? `Gửi ${other.display_name}` : 'Gửi nhóm Zalo'}</Button>
       </Block>
     </Sheet>
   )

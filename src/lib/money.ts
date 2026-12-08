@@ -51,7 +51,7 @@ export function sumPairs(debts: Debt[]): { from: string; to: string; total: numb
 export interface PairLedger { a: string; b: string; aOwes: number; bOwes: number; aPaid: number; bPaid: number }
 
 export function pairLedgers(
-  debts: Pick<Debt, 'from_member_id' | 'to_member_id' | 'amount'>[],
+  debts: (Pick<Debt, 'from_member_id' | 'to_member_id' | 'amount'> & { kind?: Debt['kind'] })[],
   payments: Pick<Payment, 'from_member_id' | 'to_member_id' | 'amount' | 'status'>[],
 ): PairLedger[] {
   const map = new Map<string, PairLedger>()
@@ -63,6 +63,7 @@ export function pairLedgers(
     return l
   }
   for (const d of debts) {
+    if (d.kind === 'overpay') continue // trả dư đã nằm trong payments, không cộng lại
     const l = get(d.from_member_id, d.to_member_id)
     if (d.from_member_id === l.a) l.aOwes += d.amount; else l.bOwes += d.amount
   }

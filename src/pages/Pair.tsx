@@ -33,7 +33,7 @@ export default function PairPage() {
     <MintStatus title="Công nợ" onBack={back}><p className="py-4 text-center opacity-60">Không tìm thấy thành viên.</p></MintStatus>
   )
 
-  const exTitle = (eid: string) => data.expenses.find((e) => e.id === eid)
+  const exTitle = (eid: string | null) => data.expenses.find((e) => e.id === eid)
   const open = (from: string, to: string) => v.openDebts.filter((d) => d.from_member_id === from && d.to_member_id === to)
   const iOweList = open(me.id, other.id)
   const theyOweList = open(other.id, me.id)
@@ -46,7 +46,7 @@ export default function PairPage() {
   const net = theyOwe - iOwe
   // Nợ gốc 2 chiều → phần tự bù trừ (server đã cấn sẵn vào paid_amount)
   const rawSum = (from: string, to: string) =>
-    data.debts.filter((d) => d.from_member_id === from && d.to_member_id === to).reduce((s, d) => s + d.amount, 0)
+    data.debts.filter((d) => d.kind !== 'overpay' && d.from_member_id === from && d.to_member_id === to).reduce((s, d) => s + d.amount, 0)
   const rawIOwe = rawSum(me.id, other.id)
   const rawTheyOwe = rawSum(other.id, me.id)
   const offset = Math.min(rawIOwe, rawTheyOwe)
@@ -54,9 +54,9 @@ export default function PairPage() {
   const debtList = (list: Debt[]) => list.map((d) => {
     const e = exTitle(d.expense_id)
     return (
-      <Row key={d.id} title={e?.title || 'Khoản chi'}
+      <Row key={d.id} title={d.kind === 'overpay' ? 'Trả dư — cần hoàn lại' : e?.title || 'Khoản chi'}
         media={<span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-black/5 dark:bg-white/10"><ReceiptText className="h-5 w-5 opacity-60" /></span>}
-        sub={<span className="tabular">{e && fmtDate(e.expense_date)}{d.paid_amount > 0 && ` · đã trừ ${fmt(d.paid_amount)}/${fmt(d.amount)}`}</span>}
+        sub={<span className="tabular">{d.kind === 'overpay' ? 'Đã trả nhiều hơn số nợ sau khi sửa khoản chi' : e && fmtDate(e.expense_date)}{d.paid_amount > 0 && ` · đã trừ ${fmt(d.paid_amount)}/${fmt(d.amount)}`}</span>}
         right={<span className="tabular text-[15px] font-semibold">{fmt(remain(d))}</span>} />
     )
   })
@@ -227,7 +227,7 @@ function PaySheet({ data, me, other, dir, debts, onClose, onDone }: {
             const e = data.expenses.find((x) => x.id === d.expense_id)
             const on = picked.includes(d.id)
             return (
-              <ListItem key={d.id} label title={e?.title}
+              <ListItem key={d.id} label title={d.kind === 'overpay' ? 'Trả dư — cần hoàn lại' : e?.title}
                 media={<Checkbox component="div" checked={on}
                   onChange={() => setPicked((p) => (on ? p.filter((x) => x !== d.id) : [...p, d.id]))} />}
                 after={<span className="tabular font-semibold text-black dark:text-white">{fmt(remain(d))}</span>} />

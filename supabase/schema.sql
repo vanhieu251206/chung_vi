@@ -67,12 +67,14 @@ create table if not exists public.expense_shares (
 create table if not exists public.debts (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references public.groups(id) on delete cascade,
-  expense_id uuid not null references public.expenses(id) on delete cascade,
+  expense_id uuid references public.expenses(id) on delete cascade,   -- null khi kind = 'overpay'
+  kind text not null default 'expense',  -- 'expense': nợ từ khoản chi; 'overpay': trả dư → nợ ngược (server tự quản, patch 008)
   from_member_id uuid not null references public.members(id) on delete cascade,
   to_member_id uuid not null references public.members(id) on delete cascade,
   amount bigint not null check (amount > 0),
   paid_amount bigint not null default 0,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint debts_kind_check check ((kind = 'expense' and expense_id is not null) or (kind = 'overpay' and expense_id is null))
 );
 create index if not exists debts_pair_idx on public.debts(group_id, from_member_id, to_member_id);
 
@@ -365,28 +367,34 @@ end $$;
 --   phần "đã xong" của x với y = x đã trả y + y nợ x − y đã trả x
 -- rồi phủ dần lên các khoản x nợ y theo thứ tự cũ → mới. Nhờ vậy nợ 2 chiều tự cấn nhau,
 -- khoản chi sửa/xoá được bất cứ lúc nào (số dư tính lại từ đầu).
+-- Trả dư (sau khi sửa/xoá khoản chi) → tự thành dòng nợ ngược kind = 'overpay' (patch 008).
 -- ---------------------------------------------------------------------
 create or replace function public._recalc_pair(g uuid, a uuid, b uuid)
 returns void language plpgsql security definer set search_path = public as $$
-declare x uuid; y uuid; credit bigint; d record; take bigint;
+declare x uuid; y uuid; credit bigint; d record; take bigint; ox uuid; oy uuid; oamt bigint := 0;
 begin
   if a is null or b is null or a = b then return; end if;
   foreach x in array array[a, b] loop
     y := case when x = a then b else a end;
     credit := coalesce((select sum(amount) from payments where group_id = g and from_member_id = x and to_member_id = y and status = 'confirmed'), 0)
-            + coalesce((select sum(amount) from debts where group_id = g and from_member_id = y and to_member_id = x), 0)
+            + coalesce((select sum(amount) from debts where group_id = g and kind = 'expense' and from_member_id = y and to_member_id = x), 0)
             - coalesce((select sum(amount) from payments where group_id = g and from_member_id = y and to_member_id = x and status = 'confirmed'), 0);
-    if credit < 0 then
-      raise exception 'Số tiền % đã trả cho % sẽ vượt quá số nợ giữa hai người — hãy kiểm tra lại khoản chi',
-        (select display_name from members where id = y), (select display_name from members where id = x);
-    end if;
-    for d in select id, amount from debts where group_id = g and from_member_id = x and to_member_id = y
+    -- y đã trả x nhiều hơn số y nợ x → x nợ ngược y phần dư
+    if credit < 0 then ox := x; oy := y; oamt := -credit; credit := 0; end if;
+    for d in select id, amount from debts where group_id = g and kind = 'expense' and from_member_id = x and to_member_id = y
              order by created_at, id for update loop
       take := least(credit, d.amount);
       update debts set paid_amount = take where id = d.id and paid_amount <> take;
       credit := credit - take;
     end loop;
   end loop;
+  -- Giữ đúng 1 dòng trả dư (nếu có) cho cặp này
+  delete from debts where group_id = g and kind = 'overpay'
+    and ((from_member_id = a and to_member_id = b) or (from_member_id = b and to_member_id = a))
+    and not (oamt > 0 and from_member_id = ox and amount = oamt and paid_amount = 0);
+  if oamt > 0 and not exists (select 1 from debts where group_id = g and kind = 'overpay' and from_member_id = ox and to_member_id = oy) then
+    insert into debts(group_id, expense_id, kind, from_member_id, to_member_id, amount) values (g, null, 'overpay', ox, oy, oamt);
+  end if;
 end $$;
 
 create or replace function public._recalc_group(g uuid)

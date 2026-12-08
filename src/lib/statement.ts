@@ -16,7 +16,7 @@ export interface StatementLine {
 export function pairStatement(
   me: string,
   other: string,
-  debts: Pick<Debt, 'expense_id' | 'from_member_id' | 'to_member_id' | 'amount' | 'created_at'>[],
+  debts: (Pick<Debt, 'expense_id' | 'from_member_id' | 'to_member_id' | 'amount' | 'created_at'> & { kind?: Debt['kind'] })[],
   payments: Pick<Payment, 'from_member_id' | 'to_member_id' | 'amount' | 'status' | 'created_at' | 'resolved_at'>[],
   expenses: Pick<Expense, 'id' | 'title' | 'expense_date'>[],
 ) {
@@ -24,8 +24,9 @@ export function pairStatement(
   const between = (a: string, b: string) => (a === me && b === other) || (a === other && b === me)
   const lines: StatementLine[] = []
   for (const d of debts) {
-    if (!d.amount || !between(d.from_member_id, d.to_member_id)) continue
-    const e = exp.get(d.expense_id)
+    // dòng trả dư không phải khoản chi: phần dư đã thể hiện qua các lần trả
+    if (d.kind === 'overpay' || !d.amount || !between(d.from_member_id, d.to_member_id)) continue
+    const e = d.expense_id ? exp.get(d.expense_id) : undefined
     lines.push({
       kind: 'debt', date: e?.expense_date || d.created_at.slice(0, 10), title: e?.title || 'Khoản chi',
       from: d.from_member_id, to: d.to_member_id, amount: d.amount,

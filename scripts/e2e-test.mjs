@@ -94,7 +94,6 @@ await call(A, 'save_expense', {
 })
 debts = await rows(A, 'debts', (x) => x.eq('group_id', gid))
 ok(owed(debts, mB, mA) === 30000, 'Sửa Ăn lẩu sau khi đã trả → B còn nợ A 30k (110 − 50 − 30)')
-await expectErr(A, 'delete_expense', { p_id: e1 }, 'Chặn xóa khoản chi nếu làm tiền đã trả vượt số nợ')
 
 // A ghi nhận C (ảo) đã trả hết → xác nhận luôn
 const p2 = await call(A, 'create_payment', { p_group: gid, p_from: vC, p_to: mA, p_mode: 'full', p_amount: 0, p_debt_ids: null, p_note: '' })
@@ -129,6 +128,24 @@ ok(p4.amount === 40000, 'Trả hết = đúng số dư ròng 40k')
 await call(A, 'respond_payment', { p_payment: p4.id, p_accept: true, p_note: '' })
 debts = await rows(A, 'debts', (x) => x.eq('group_id', gid))
 ok(debts.every((d) => d.paid_amount === d.amount), 'Toàn nhóm hết nợ')
+
+// Trả dư: sửa giảm khoản chi sau khi B và C đã trả hết → tự thành nợ ngược (patch 008)
+await call(A, 'save_expense', {
+  p_id: e1, p_group: gid, p_title: 'Ăn lẩu', p_amount: 300000, p_payer: mA, p_split_type: 'equal', p_note: '', p_date: null,
+  p_shares: [{ member_id: mA, share: 100000 }, { member_id: mB, share: 100000 }, { member_id: vC, share: 100000 }],
+})
+debts = await rows(A, 'debts', (x) => x.eq('group_id', gid))
+const over = debts.filter((d) => d.kind === 'overpay')
+ok(owed(debts, mA, mB) === 10000 && owed(debts, mA, vC) === 10000 && owed(debts, mB, mA) === 0 && over.length === 2 && over.every((d) => !d.expense_id),
+  'Sửa giảm Ăn lẩu sau khi đã trả hết → A nợ ngược B 10k và C 10k (dòng overpay)')
+await expectErr(B, 'leave_group', { p_group: gid }, 'B còn được A trả lại → chưa rời nhóm được')
+const p5 = await call(A, 'create_payment', { p_group: gid, p_from: mA, p_to: mB, p_mode: 'full', p_amount: 0, p_debt_ids: null, p_note: 'hoàn' })
+ok(p5.status === 'pending' && p5.amount === 10000, 'A hoàn lại B 10k → chờ B xác nhận')
+await call(B, 'respond_payment', { p_payment: p5.id, p_accept: true, p_note: '' })
+const p6 = await call(A, 'create_payment', { p_group: gid, p_from: mA, p_to: vC, p_mode: 'full', p_amount: 0, p_debt_ids: null, p_note: '' })
+ok(p6.status === 'confirmed' && p6.amount === 10000, 'A hoàn lại C (ảo) 10k → xác nhận ngay')
+debts = await rows(A, 'debts', (x) => x.eq('group_id', gid))
+ok(!debts.some((d) => d.kind === 'overpay') && debts.every((d) => d.paid_amount === d.amount), 'Hoàn xong → dòng trả dư tự mất, toàn nhóm hết nợ')
 await call(B, 'leave_group', { p_group: gid })
 ok((await rows(B, 'expenses', (x) => x.eq('group_id', gid))).length === 0, 'B rời nhóm → không còn đọc được dữ liệu nhóm')
 const acts = await rows(A, 'activities', (x) => x.eq('group_id', gid))

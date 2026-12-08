@@ -102,4 +102,10 @@ describe('pairLedgers / offsetOf / netOf', () => {
     const [l] = pairLedgers([debt('a', 'b', 100)], [pay('a', 'b', 130)])
     expect(netOf(l)).toBe(-30) // b nợ lại a 30
   })
+  it('bỏ qua dòng overpay do server tạo (không tính trùng)', () => {
+    const over = { ...debt('b', 'a', 30), kind: 'overpay' as const, expense_id: null }
+    const [l] = pairLedgers([debt('a', 'b', 100), over], [pay('a', 'b', 130)])
+    expect(netOf(l)).toBe(-30)
+    expect(offsetOf(l)).toBe(0)
+  })
 })

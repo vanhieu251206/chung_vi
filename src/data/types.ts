@@ -42,7 +42,10 @@ export interface Share {
 export interface Debt {
   id: string
   group_id: string
-  expense_id: string
+  /** null khi kind = 'overpay' */
+  expense_id: string | null
+  /** 'overpay': phần trả dư → nợ ngược, server tự tạo/xoá (patch 008) */
+  kind: 'expense' | 'overpay'
   from_member_id: string
   to_member_id: string
   amount: number
